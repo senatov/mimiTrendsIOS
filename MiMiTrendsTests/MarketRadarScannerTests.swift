@@ -80,7 +80,7 @@ final class MarketRadarScannerTests: XCTestCase {
         let symbols = ["A", "B", "C", "D", "E"]
         let now = Date(timeIntervalSince1970: 10_000)
         let batch = MarketRadarScanner.candleBatch(symbols, processed: ["A", "B", "E"],
-            prioritySymbol: nil, retainedSymbols: ["D", "E"],
+            prioritySymbol: nil, retainedSymbols: ["D", "E"], discoveryPriority: ["A", "B"],
             lastScannedAt: ["D": now.addingTimeInterval(-61),
                             "E": now.addingTimeInterval(-20)], now: now)
         XCTAssertEqual(batch.first, "D")

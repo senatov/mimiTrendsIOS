@@ -10,7 +10,8 @@ extension MarketRadarScanner {
             (lastScannedAt[first] ?? .distantPast) < (lastScannedAt[second] ?? .distantPast)
         }
         let preferred = (urgentSymbols.sorted(by: byLastCheck) + [selected].compactMap { $0 }
-            + discoveryPriority.sorted(by: byLastCheck) + retainedSymbols.prefix(16) + symbols.prefix(3))
+            + retainedSymbols.sorted(by: byLastCheck)
+            + discoveryPriority.sorted(by: byLastCheck) + symbols.prefix(3))
             .filter { available.contains($0) }
         var seen = Set<String>()
         let due = preferred.filter { seen.insert($0).inserted }

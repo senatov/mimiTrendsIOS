@@ -150,16 +150,17 @@ private struct RadarCandidateChartLink: View {
     }
 
     nonisolated static func chartURL(for candidate: RadarCompanyCandidate) async -> URL? {
-        // Tradegate publishes real-time EUR quotes with an intraday chart keyed by ISIN.
         if let isin = candidate.isin,
-           isin.range(of: "^[A-Z]{2}[A-Z0-9]{9}[0-9]$", options: .regularExpression) != nil,
-           let url = URL(string: "https://www.tradegatebsx.com/orderbuch.php?isin=\(isin)") {
-            var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 3)
-            request.setValue("text/html", forHTTPHeaderField: "Accept")
-            if let (data, response) = try? await URLSession.shared.data(for: request),
-               (response as? HTTPURLResponse)?.statusCode == 200,
-               String(decoding: data, as: UTF8.self).contains("intraday/\(isin).png") {
-                return url
+           isin.range(of: "^[A-Z]{2}[A-Z0-9]{9}[0-9]$", options: .regularExpression) != nil {
+            if let url = await LSChartInstrumentResolver.shared.chartURL(forISIN: isin) { return url }
+            if let url = URL(string: "https://www.tradegatebsx.com/orderbuch.php?isin=\(isin)") {
+                var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 3)
+                request.setValue("text/html", forHTTPHeaderField: "Accept")
+                if let (data, response) = try? await URLSession.shared.data(for: request),
+                   (response as? HTTPURLResponse)?.statusCode == 200,
+                   String(decoding: data, as: UTF8.self).contains("intraday/\(isin).png") {
+                    return url
+                }
             }
         }
         guard MarketCandidateFilter.supportsYahooBars(symbol: candidate.symbol) else { return nil }

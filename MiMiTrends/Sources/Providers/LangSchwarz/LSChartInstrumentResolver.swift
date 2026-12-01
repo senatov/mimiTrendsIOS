@@ -40,6 +40,18 @@ actor LSChartInstrumentResolver {
         return resolved
     }
 
+    func chartURL(forISIN isin: String) async -> URL? {
+        guard let url = MarketProvider.langSchwarz.accountURL?
+            .appending(path: "de/aktie").appending(path: isin) else { return nil }
+        let request = URLRequest(url: url, timeoutInterval: 3)
+        guard let (data, response) = try? await BrowserPageRequest.send(request, using: session),
+              let http = response as? HTTPURLResponse, http.statusCode == 200,
+              let destination = http.url, destination.scheme == "https",
+              destination.host == url.host, destination.path.hasPrefix("/de/aktie/"),
+              (try? Self.isin(in: String(decoding: data, as: UTF8.self))) == isin else { return nil }
+        return destination
+    }
+
     private func data(from url: URL) async throws -> Data {
         var request = URLRequest(url: url)
         request.timeoutInterval = 15

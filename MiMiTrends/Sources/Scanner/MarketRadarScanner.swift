@@ -287,12 +287,12 @@ actor MarketRadarScanner {
 
     func scanCandles(_ cycle: MarketRadarCycle, enabled: Bool,
                      prioritySymbol: String? = nil,
-                     retainedSymbols: [String] = []) async -> (cycle: MarketRadarCycle, recordedSignal: Bool) {
+                     retainedSymbols: [String] = []) async -> (cycle: MarketRadarCycle, recordedSignal: Bool, recheckedSignal: Bool) {
         let symbols = cycle.candidates.map(\.symbol)
         queueTiming.update(symbols: enabled ? symbols : [], now: Date())
         candleOutcomes = candleOutcomes.filter { symbols.contains($0.key) }
         lastCandleScanAt = lastCandleScanAt.filter { symbols.contains($0.key) }
-        guard enabled, !symbols.isEmpty else { return (cycle, false) }
+        guard enabled, !symbols.isEmpty else { return (cycle, false, false) }
         if candleOutcomes.count == symbols.count && Date() >= nextScanRoundAt {
             candleOutcomes.removeAll()
             candleScanRound += 1
@@ -305,7 +305,7 @@ actor MarketRadarScanner {
                     "error=\(String(describing: error))")
             }
         }
-        guard let candleStore else { return (cycle, false) }
+        guard let candleStore else { return (cycle, false, false) }
         let skipped = await YahooSymbolResolutionStore.shared.skippedSymbols()
         let urgentSymbols = Set(cycle.urgentSymbols)
         let diagnosticsSymbols = Set(cycle.prioritySymbols).union(urgentSymbols)
@@ -313,7 +313,9 @@ actor MarketRadarScanner {
                                      prioritySymbol: prioritySymbol, retainedSymbols: retainedSymbols,
                                      discoveryPriority: cycle.prioritySymbols, urgentSymbols: cycle.urgentSymbols,
                                      lastScannedAt: lastCandleScanAt, now: Date())
+        let retained = Set(retainedSymbols)
         var recordedSignal = false
+        var recheckedSignal = false
         if let cooldown = candleCooldownUntil, Date() >= cooldown { candleCooldownUntil = nil }
         if candleCooldownUntil == nil {
             let settings = RadarScanPreferencesStore.load()
@@ -342,6 +344,7 @@ actor MarketRadarScanner {
                     candleOutcomes[outcome.symbol] = outcome
                     lastCandleScanAt[outcome.symbol] = Date()
                     recordedSignal = recordedSignal || outcome.recordedSignal
+                    recheckedSignal = recheckedSignal || (outcome.usable && retained.contains(outcome.symbol))
                     if outcome.rateLimited {
                         candleCooldownUntil = Date().addingTimeInterval(30 * 60)
                     }
@@ -370,6 +373,6 @@ actor MarketRadarScanner {
         AppDiagnostics.shared.record(.info, "Radar", "candle-scan-progress",
             "round=\(candleScanRound) checked=\(progress.processed)/\(progress.total) usable=\(successful) skipped=\(progress.skipped) noRecent=\(noRecent) noVolume=\(noVolume) unsupported=\(unsupported) errors=\(errors)")
         return (cycle.reporting(progress, cooldown: candleCooldownUntil ?? cycle.yahooCooldownUntil),
-                recordedSignal)
+                recordedSignal, recheckedSignal)
     }
 }
