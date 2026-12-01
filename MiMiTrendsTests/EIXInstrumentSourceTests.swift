@@ -25,6 +25,26 @@ final class EIXInstrumentSourceTests: XCTestCase {
         XCTAssertFalse(available.contains("US29479A1088"))
     }
 
+    func testHTMLCandidatesUseUnambiguousISINsAndStillRequireEIXMembership() {
+        let candidates = ["SAP.DE", "NBIS", "UNKNOWN", "CONFLICT"].map {
+            RadarCompanyCandidate(symbol: $0, name: "HTML name")
+        }
+        let known = [
+            RadarCompanyCandidate(symbol: "SAP.DE", name: "SAP SE", isin: "DE0007164600"),
+            RadarCompanyCandidate(symbol: "NBIS", name: "Nebius", isin: "NL0009805522"),
+            RadarCompanyCandidate(symbol: "CONFLICT", name: "First", isin: "US0378331005"),
+            RadarCompanyCandidate(symbol: "CONFLICT", name: "Second", isin: "US1912161007")
+        ]
+
+        let recovered = MarketRadarScanner.recoverMissingISINs(candidates, from: known)
+        XCTAssertEqual(recovered.map(\.isin), ["DE0007164600", "NL0009805522", nil, nil])
+        let eligible = MarketRadarScanner.eixCandidates(
+            recovered, availableISINs: ["DE0007164600", "US0378331005", "US1912161007"]
+        )
+        XCTAssertEqual(eligible.map(\.symbol), ["SAP.DE"])
+        XCTAssertEqual(eligible.first?.name, "HTML name")
+    }
+
     func testSmallerValidPretradeSetIsAccepted() throws {
         let observed = Set((0..<3_579).map { String(format: "US%010d", $0) })
         XCTAssertEqual(try EIXInstrumentSource.validate(observed), observed)

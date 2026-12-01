@@ -2,6 +2,35 @@ import XCTest
 @testable import MiMiTrends
 
 final class TradingViewVolatilitySourceTests: XCTestCase {
+    func testShortDropsPreserveSuccessfulWindowAndExchanges() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [PartialTradingViewURLProtocol.self]
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+        let source = TradingViewVolatilitySource(session: session)
+
+        let candidates = try await source.loadShortDrops(.unitedStates)
+
+        XCTAssertEqual(candidates.map(\.company.symbol), ["FAST", "MOVE"])
+    }
+
+    func testAllFailedWindowsStillThrow() async {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [PartialTradingViewURLProtocol.self]
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+        let source = TradingViewVolatilitySource(session: session)
+
+        do {
+            _ = try await source.loadShortDrops(.germany)
+            XCTFail("Expected a failed discovery request")
+        } catch {
+            guard case RadarSourceError.httpStatus(503) = error else {
+                return XCTFail("Unexpected error: \(error)")
+            }
+        }
+    }
+
     func testScreenerKeepsLiquidSupportedSharesAndRanksActivity() throws {
         let data = Data(#"""
         {"data":[
@@ -87,4 +116,58 @@ final class TradingViewVolatilitySourceTests: XCTestCase {
                                                                       ranking: .strongRise)
         XCTAssertEqual(selected.map(\.company.symbol), ["CA1.DE"])
     }
+}
+
+
+private final class PartialTradingViewURLProtocol: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        guard let url = request.url, let body = requestBody(),
+              let payload = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any],
+              let filters = payload["filter"] as? [[String: Any]],
+              let exchange = filters.first(where: { $0["left"] as? String == "exchange" })?["right"] as? String,
+              let sort = payload["sort"] as? [String: String] else {
+            client?.urlProtocol(self, didFailWithError: URLError(.cannotParseResponse))
+            return
+        }
+
+        let status: Int
+        let data: Data
+        if sort["sortBy"] == "change|5", exchange == "NASDAQ" || exchange == "AMEX" {
+            status = 200
+            let ticker = exchange == "NASDAQ" ? "FAST" : "MOVE"
+            let change = exchange == "NASDAQ" ? -4 : -2
+            data = Data("""
+                {"data":[{"s":"\(exchange):\(ticker)","d":["\(ticker)","\(ticker) Corp.",
+                "\(exchange)",20,300000,2,500000000,8,"US0000000001",\(change)]}]}
+                """.utf8)
+        } else {
+            status = 503
+            data = Data()
+        }
+        let response = HTTPURLResponse(url: url, statusCode: status,
+                                       httpVersion: "HTTP/1.1", headerFields: nil)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: data)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    private func requestBody() -> Data? {
+        if let body = request.httpBody { return body }
+        guard let stream = request.httpBodyStream else { return nil }
+        stream.open()
+        defer { stream.close() }
+        var body = Data()
+        var buffer = [UInt8](repeating: 0, count: 1024)
+        while true {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            guard count >= 0 else { return nil }
+            if count == 0 { return body }
+            body.append(contentsOf: buffer.prefix(count))
+        }
+    }
+
+    override func stopLoading() {}
 }

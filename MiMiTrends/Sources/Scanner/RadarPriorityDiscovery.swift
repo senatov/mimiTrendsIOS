@@ -1,6 +1,22 @@
 import Foundation
 
 extension MarketRadarScanner {
+    static func recoverMissingISINs(
+        _ candidates: [RadarCompanyCandidate], from known: [RadarCompanyCandidate]
+    ) -> [RadarCompanyCandidate] {
+        let identities = (candidates + known).compactMap { company in
+            company.isin.map { (symbol: company.symbol, isin: $0) }
+        }
+        let bySymbol = Dictionary(grouping: identities, by: \.symbol)
+        return candidates.map { candidate in
+            guard candidate.isin == nil,
+                  let matches = bySymbol[candidate.symbol],
+                  let isin = matches.first?.isin,
+                  matches.allSatisfy({ $0.isin == isin }) else { return candidate }
+            return RadarCompanyCandidate(symbol: candidate.symbol, name: candidate.name, isin: isin)
+        }
+    }
+
     func refreshDrops(_ sessions: RadarTradingSessions) async {
         let source = TradingViewVolatilitySource()
         nextDropRefreshAt = Date().addingTimeInterval(60)

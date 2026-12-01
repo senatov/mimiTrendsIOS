@@ -42,9 +42,48 @@ struct TradingViewVolatilitySource: Sendable {
     }
 
     func loadShortDrops(_ market: Market) async throws -> [TradingViewVolatilityCandidate] {
-        async let five = scan(market, ranking: .shortDrop(5))
-        async let fifteen = scan(market, ranking: .shortDrop(15))
-        return try await (five + fifteen).sorted {
+        async let five = attempt(context: "market=\(market) window=5m") {
+            try await scan(market, ranking: .shortDrop(5))
+        }
+        async let fifteen = attempt(context: "market=\(market) window=15m") {
+            try await scan(market, ranking: .shortDrop(15))
+        }
+        return try await merge([five, fifteen])
+    }
+
+    private typealias ScanResponseResult = Result<[TradingViewVolatilityCandidate], Error>
+
+    private func attempt(
+        context: String, load: () async throws -> [TradingViewVolatilityCandidate]
+    ) async -> ScanResponseResult {
+        do {
+            try Task.checkCancellation()
+            return .success(try await load())
+        } catch {
+            if !Task.isCancelled {
+                AppDiagnostics.shared.record(.warning, "TradingView", "scan-request-failed",
+                    "\(context) error=\(String(describing: error))")
+            }
+            return .failure(error)
+        }
+    }
+
+    private func merge(_ results: [ScanResponseResult]) throws -> [TradingViewVolatilityCandidate] {
+        try Task.checkCancellation()
+        var candidates: [TradingViewVolatilityCandidate] = []
+        var firstFailure: Error?
+        var succeeded = false
+        for result in results {
+            switch result {
+            case .success(let loaded):
+                candidates += loaded
+                succeeded = true
+            case .failure(let error):
+                if firstFailure == nil { firstFailure = error }
+            }
+        }
+        if !succeeded, let firstFailure { throw firstFailure }
+        return candidates.sorted {
             $0.score == $1.score ? $0.company.symbol < $1.company.symbol : $0.score > $1.score
         }
     }
@@ -67,55 +106,64 @@ struct TradingViewVolatilitySource: Sendable {
     }
 
     private func scan(_ market: Market, ranking: Ranking) async throws -> [TradingViewVolatilityCandidate] {
-        let region = market == .germany ? "germany" : "america"
         let exchanges = market == .germany ? ["XETR"] : ["NASDAQ", "NYSE", "AMEX"]
+        var results: [ScanResponseResult] = []
+        for exchange in exchanges {
+            try Task.checkCancellation()
+            let result = await attempt(context: "market=\(market) exchange=\(exchange) ranking=\(ranking)") {
+                try await scanExchange(exchange, market: market, ranking: ranking)
+            }
+            results.append(result)
+        }
+        return try merge(results)
+    }
+
+    private func scanExchange(
+        _ exchange: String, market: Market, ranking: Ranking
+    ) async throws -> [TradingViewVolatilityCandidate] {
+        let region = market == .germany ? "germany" : "america"
         let strongTurnover = market == .germany ? 250_000 : 10_000_000
         let strongChange = market == .germany ? 5 : 10
         let dropColumn = ranking.dropColumn
-        var candidates: [TradingViewVolatilityCandidate] = []
-        for exchange in exchanges {
-            try Task.checkCancellation()
-            var request = URLRequest(url: URL(string: "https://scanner.tradingview.com/\(region)/scan")!)
-            request.httpMethod = "POST"
-            request.timeoutInterval = 20
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            var filters: [[String: Any]] = [["left": "type", "operation": "equal", "right": "stock"],
-                           ["left": "exchange", "operation": "equal", "right": exchange],
-                           ["left": "close", "operation": "egreater",
-                            "right": ranking == .strongRise ? 2 : 5],
-                           ["left": "market_cap_basic", "operation": "egreater",
-                            "right": ranking == .strongRise ? 25_000_000 : 100_000_000],
-                           ["left": "Value.Traded", "operation": "egreater",
-                            "right": ranking == .strongRise ? strongTurnover :
-                                (market == .germany ? 500_000 : 1_000_000)]]
-            if ranking == .volatility {
-                filters.append(["left": "relative_volume_10d_calc", "operation": "egreater",
-                                "right": market == .germany ? 0.5 : 0.2])
-            }
-            if ranking == .strongRise {
-                filters.append(["left": "change", "operation": "egreater", "right": strongChange])
-            }
-            if let dropColumn {
-                filters.append(["left": dropColumn, "operation": "eless", "right": -0.8])
-            }
-            request.httpBody = try JSONSerialization.data(withJSONObject: [
-                "filter": filters,
-                "options": ["lang": "en"],
-                "columns": ["name", "description", "exchange", "close", "volume",
-                            "relative_volume_10d_calc", "market_cap_basic", "Volatility.D", "isin",
-                            dropColumn ?? "change"],
-                "sort": ["sortBy": dropColumn ?? (ranking == .activity ? "Value.Traded" : "Volatility.D"),
-                         "sortOrder": dropColumn == nil ? "desc" : "asc"],
-                "range": [0, dropColumn != nil ? 49 : ranking == .activity ? 149 : ranking == .strongRise ? 99 : 299]
-            ] as [String: Any])
-            let (data, response) = try await BrowserPageRequest.send(request, using: session)
-            guard let response = response as? HTTPURLResponse, response.statusCode == 200,
-                  data.count <= 3_000_000 else { throw RadarSourceError.invalidResponse }
-            candidates += try Self.parseScanJSON(data, market: market, ranking: ranking)
+        var request = URLRequest(url: URL(string: "https://scanner.tradingview.com/\(region)/scan")!)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 20
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        var filters: [[String: Any]] = [["left": "type", "operation": "equal", "right": "stock"],
+                       ["left": "exchange", "operation": "equal", "right": exchange],
+                       ["left": "close", "operation": "egreater",
+                        "right": ranking == .strongRise ? 2 : 5],
+                       ["left": "market_cap_basic", "operation": "egreater",
+                        "right": ranking == .strongRise ? 25_000_000 : 100_000_000],
+                       ["left": "Value.Traded", "operation": "egreater",
+                        "right": ranking == .strongRise ? strongTurnover :
+                            (market == .germany ? 500_000 : 1_000_000)]]
+        if ranking == .volatility {
+            filters.append(["left": "relative_volume_10d_calc", "operation": "egreater",
+                            "right": market == .germany ? 0.5 : 0.2])
         }
-        return candidates.sorted {
-            $0.score == $1.score ? $0.company.symbol < $1.company.symbol : $0.score > $1.score
+        if ranking == .strongRise {
+            filters.append(["left": "change", "operation": "egreater", "right": strongChange])
         }
+        if let dropColumn {
+            filters.append(["left": dropColumn, "operation": "eless", "right": -0.8])
+        }
+        request.httpBody = try JSONSerialization.data(withJSONObject: [
+            "filter": filters,
+            "options": ["lang": "en"],
+            "columns": ["name", "description", "exchange", "close", "volume",
+                        "relative_volume_10d_calc", "market_cap_basic", "Volatility.D", "isin",
+                        dropColumn ?? "change"],
+            "sort": ["sortBy": dropColumn ?? (ranking == .activity ? "Value.Traded" : "Volatility.D"),
+                     "sortOrder": dropColumn == nil ? "desc" : "asc"],
+            "range": [0, dropColumn != nil ? 49 : ranking == .activity ? 149 : ranking == .strongRise ? 99 : 299]
+        ] as [String: Any])
+        let (data, response) = try await BrowserPageRequest.send(request, using: session)
+        guard let response = response as? HTTPURLResponse else { throw RadarSourceError.invalidResponse }
+        if response.statusCode == 429 { throw RadarSourceError.rateLimited }
+        guard response.statusCode == 200 else { throw RadarSourceError.httpStatus(response.statusCode) }
+        guard data.count <= 3_000_000 else { throw RadarSourceError.invalidResponse }
+        return try Self.parseScanJSON(data, market: market, ranking: ranking)
     }
 
     struct ListingDirectory: Sendable {

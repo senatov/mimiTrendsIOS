@@ -151,7 +151,7 @@ actor MarketRadarScanner {
             tradingViewTotals.operations += 1
             do {
                 let loaded = try await tradingView.load(market)
-                let companies = loaded.map(\.company)
+                let companies = Self.recoverMissingISINs(loaded.map(\.company), from: discoveredCompanies)
                 if market == .germany { germanCandidates = companies }
                 else { usCandidates = companies }
                 tradingViewTotals.received += loaded.count
