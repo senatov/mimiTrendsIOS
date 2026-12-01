@@ -64,8 +64,7 @@ struct RadarSignalRow: View {
             }
             HStack(spacing: 8) {
                 eventBadge
-                RadarSignalSparkline(symbol: signal.symbol, eventMillis: signal.signalEpochMillis,
-                                     falling: signal.windowChangePercent < 0)
+                eventSparkline
                 Spacer(minLength: 4)
                 movement
                 windowText
@@ -87,8 +86,7 @@ struct RadarSignalRow: View {
                 eventBadge
                     .onTapGesture(perform: onSelect)
                 Spacer(minLength: 4)
-                RadarSignalSparkline(symbol: signal.symbol, eventMillis: signal.signalEpochMillis,
-                                     falling: signal.windowChangePercent < 0)
+                eventSparkline
                     .onTapGesture(perform: onSelect)
                 Button {
                     onShowCoverage(RadarCoverageRequest(symbol: signal.symbol, companyName: companyName))
@@ -155,11 +153,20 @@ struct RadarSignalRow: View {
             .help(isGermanWatch ? "German watch candidate from a relaxed movement threshold; not a confirmed signal." : eventExplanation)
     }
 
+    private var eventSparkline: some View {
+        let minutes = Int64(signal.signalWindowLabel.prefix(while: \.isNumber)) ?? 0
+        return RadarSignalSparkline(symbol: signal.symbol, eventMillis: signal.signalEpochMillis,
+                                    windowStart: signal.anchorCandle?.minuteEpochSeconds ??
+                                        signal.signalEpochMillis / 1_000 - minutes * 60,
+                                    falling: signal.windowChangePercent < 0)
+    }
+
     private var movement: some View {
         Text("\(signal.windowChangePercent.formatted(.number.sign(strategy: .always()).precision(.fractionLength(2))))%")
             .font(tableTypography.font(size: tableTypography.size * 0.86).monospacedDigit())
             .foregroundStyle(signal.windowChangePercent < 0 ? tableColor(.fall) : tableColor(.rise))
             .lineLimit(1)
+            .help("Price change during the recorded event window")
     }
 
     private var windowText: some View {
@@ -167,6 +174,12 @@ struct RadarSignalRow: View {
             .font(tableTypography.font(size: tableTypography.size * 0.86).monospacedDigit())
             .foregroundStyle(tableColor(.signalMutedText))
             .lineLimit(1)
+    }
+
+    private var isRapidDrop: Bool { signal.signalSource.lowercased() == "rapid crash" }
+
+    private var isBouncing: Bool {
+        RadarSignalPresentation.isDropBouncing(signal)
     }
 
     private var eventLabel: String {
@@ -199,7 +212,7 @@ struct RadarSignalRow: View {
     }
 
     private var eventColor: Color {
-        if isGermanWatch { return tableColor(.signalBodyText) }
+        if isBouncing || isGermanWatch { return tableColor(.signalBodyText) }
         if signal.signalSource.lowercased() == "tradable corridor" { return tableColor(.signalActionAccent) }
         return signal.windowChangePercent < 0 ? tableColor(.fall) : tableColor(.rise)
     }
@@ -207,7 +220,7 @@ struct RadarSignalRow: View {
     private var isGermanWatch: Bool { signal.dataStatus == RadarGermanWatchCandidates.dataStatus }
 
     private var backgroundColor: Color {
-        if signal.signalSource.lowercased() == "rapid crash" { return tableColor(.criticalRow) }
+        if isRapidDrop && !isBouncing { return tableColor(.criticalRow) }
         return isSelected ? tableColor(.selectedRow) : tableColor(.signalRowFill)
     }
 

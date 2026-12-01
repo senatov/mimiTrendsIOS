@@ -8,7 +8,6 @@ struct RadarSparklineSeries: Sendable {
     }
 
     let points: [Point]
-    let highlightedFrom: Int
 
     init?(bars: [MinuteBar], eventMillis: Int64) {
         let eventSecond = eventMillis / 1_000
@@ -16,11 +15,14 @@ struct RadarSparklineSeries: Sendable {
             $0.isValid && $0.minuteEpochSeconds >= eventSecond - 45 * 60 &&
                 $0.minuteEpochSeconds <= eventSecond
         }.sorted { $0.minuteEpochSeconds < $1.minuteEpochSeconds }
-        guard selected.count >= 3 else { return nil }
+        guard selected.count >= 3, selected.last?.minuteEpochSeconds == eventSecond else { return nil }
         points = selected.map { Point(minute: $0.minuteEpochSeconds, close: $0.close) }
-        highlightedFrom = min(points.count - 2, max(1, points.firstIndex {
-            $0.minute >= eventSecond - 10 * 60
-        } ?? points.count - 2))
+    }
+
+    func highlightStart(at minute: Int64) -> Int? {
+        guard let index = points.firstIndex(where: { $0.minute >= minute }),
+              index < points.count - 1 else { return nil }
+        return index
     }
 
     var changePercent: Double {
@@ -108,6 +110,7 @@ struct RadarSignalSparkline: View {
     @Environment(\.colorScheme) private var colorScheme
     let symbol: String
     let eventMillis: Int64
+    let windowStart: Int64
     let falling: Bool
     @State private var series: RadarSparklineSeries?
 
@@ -131,16 +134,18 @@ struct RadarSignalSparkline: View {
                         path.addLine(to: CGPoint(x: geometry.size.width, y: y))
                     }
                     .stroke(.secondary.opacity(0.35), lineWidth: 0.7)
-                    line(coordinates, minutes: series.points.map(\.minute),
-                         from: 0, through: series.highlightedFrom)
+                    let highlight = series.highlightStart(at: windowStart)
+                    let minutes = series.points.map(\.minute)
+                    line(coordinates, minutes: minutes, from: 0, through: highlight ?? coordinates.count - 1)
                         .stroke(.secondary.opacity(0.75), style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round))
-                    line(coordinates, minutes: series.points.map(\.minute),
-                         from: series.highlightedFrom, through: coordinates.count - 1)
-                        .stroke(tableColors.color(falling ? .fall : .rise, dark: colorScheme == .dark),
-                                style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+                    if let highlight {
+                        line(coordinates, minutes: minutes, from: highlight, through: coordinates.count - 1)
+                            .stroke(tableColors.color(falling ? .fall : .rise, dark: colorScheme == .dark),
+                                    style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+                    }
                 }
                 .accessibilityLabel("Yahoo minute price history before event, \(series.changePercent.formatted(.number.sign(strategy: .always()).precision(.fractionLength(1)))) percent")
-                .help("Yahoo minute prices up to 45 minutes before this event")
+                .help("Historical Yahoo minute closes. Color marks the event window.")
             } else {
                 Image(systemName: "chart.xyaxis.line")
                     .font(.caption2)

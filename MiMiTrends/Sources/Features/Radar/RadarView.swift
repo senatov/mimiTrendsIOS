@@ -236,9 +236,9 @@ struct RadarView: View {
                         let evaluationTime = RadarMarketDataPolicy.evaluationTime(symbol: symbol, now: nowSeconds)
                         let bars = try? await barStore.loadRecentMinuteBars(
                             symbol: symbol, fromEpochSeconds: evaluationTime - 600,
-                            throughEpochSeconds: evaluationTime - 60, limit: 1
+                            throughEpochSeconds: evaluationTime - 60, limit: 10
                         )
-                        latestBars[symbol] = bars?.last
+                        latestBars[symbol] = bars?.last(where: { $0.volumeStatus == .reported && $0.volume > 0 })
                     }
                 }
                 let confirmed = RadarSignalSelection.displayHistory(

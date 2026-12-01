@@ -236,7 +236,7 @@ actor MarketRadarScanner {
                 noRecentBars: 0, noReportedVolume: 0, unsupported: 0, errors: 0,
                 issues: [tradingViewTotals.lastErrorMessage].compactMap { $0 },
                 activeSymbols: [], lastUpdatedAt: nil),
-            candidates: pool.map { RadarCompanyCandidate(symbol: $0, name: names[$0] ?? $0) },
+            candidates: pool.map { RadarCompanyCandidate(symbol: $0, name: names[$0] ?? $0, isin: instrumentISINs[$0]) },
             prioritySymbols: priority.appendingUnique(watchlist).filter { pool.contains($0) },
             purchaseSymbols: Set(bought), instrumentISINs: instrumentISINs, urgentSymbols: urgent
         )

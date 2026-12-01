@@ -11,7 +11,9 @@ final class RadarSignalSelectionTests: XCTestCase {
         }
         let series = try XCTUnwrap(RadarSparklineSeries(bars: bars, eventMillis: eventSecond * 1_000))
         XCTAssertEqual(series.points.map(\.minute), [2_700, 2_760, 3_000, 3_480, 3_540, 3_600])
-        XCTAssertEqual(series.highlightedFrom, 2)
+        XCTAssertEqual(series.highlightStart(at: eventSecond - 120), 3)
+        XCTAssertNil(series.highlightStart(at: eventSecond))
+        XCTAssertNil(RadarSparklineSeries(bars: Array(bars.prefix(5)), eventMillis: eventSecond * 1_000))
         XCTAssertEqual(series.changePercent, 5, accuracy: 0.001)
     }
 
@@ -188,6 +190,14 @@ final class RadarSignalSelectionTests: XCTestCase {
         let shown = RadarSignalSelection.displayHistory([old, new], since: 0, limit: 10,
             latestBars: ["MU": latest], nowMillis: 240_000)
         XCTAssertEqual(shown.map(\.signalEpochMillis), [120_000])
+        XCTAssertEqual(shown.map { RadarSignalPresentation.badge(for: $0) }, ["↓ RAPID DROP · Y"])
+
+        let bounce = MinuteBar(symbol: "MU", minuteEpochSeconds: 180,
+            open: 95, high: 97, low: 94, close: 97, volume: 1_000)
+        let bouncing = RadarSignalSelection.displayHistory([new], since: 0, limit: 10,
+            latestBars: ["MU": bounce], nowMillis: 240_000)
+        XCTAssertEqual(bouncing.map { RadarSignalPresentation.badge(for: $0) }, ["↗ DROP BOUNCE · Y"])
+        XCTAssertEqual(bouncing.map(\.windowChangePercent), [-1])
     }
 
     func testMultiHourRiseExpiresWhenFreshPriceLosesMostOfItsGain() {

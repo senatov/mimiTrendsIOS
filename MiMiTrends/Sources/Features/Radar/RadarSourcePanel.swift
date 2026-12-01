@@ -80,6 +80,7 @@ struct RadarSourcePanel: View {
         [
             RadarTelemetrySource(
                 name: "TradingView candidates",
+                website: MarketProvider.tradingView.accountURL,
                 status: marketStatus(marketCycle?.tradingView),
                 statusColor: marketColor(marketCycle?.tradingView),
                 dotColor: marketColor(marketCycle?.tradingView),
@@ -91,6 +92,7 @@ struct RadarSourcePanel: View {
             ),
             RadarTelemetrySource(
                 name: "Yahoo candles",
+                website: MarketProvider.yahoo.accountURL,
                 status: yahooStatus,
                 statusColor: yahooColor, dotColor: yahooColor,
                 received: marketCycle?.progress.processed,
@@ -101,6 +103,7 @@ struct RadarSourcePanel: View {
             ),
             RadarTelemetrySource(
                 name: "Lang & Schwarz",
+                website: MarketProvider.langSchwarz.accountURL,
                 status: lsStatus == nil ? "CONNECTING" : lsFreshCount > 0 ? "EUR QUOTES" : "NO FRESH QUOTES",
                 statusColor: lsFreshCount > 0 ? tableColor(.sourceActive) : tableColor(.sourceInactive),
                 dotColor: lsFreshCount > 0 ? tableColor(.sourceActive) : tableColor(.sourceInactive),

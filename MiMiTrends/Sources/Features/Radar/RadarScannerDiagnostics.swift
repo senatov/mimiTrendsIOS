@@ -80,15 +80,7 @@ struct RadarScannerDiagnostics: View {
     private var candidateRows: some View {
         LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(visible, id: \.symbol) { candidate in
-                HStack {
-                    Text(RadarSearchKeyword.cleanedCompanyName(candidate.name, symbol: candidate.symbol))
-                        .font(.callout).lineLimit(1)
-                    Spacer(minLength: 4)
-                    Text(candidate.symbol).font(.caption.monospaced())
-                        .foregroundStyle(color(.sourceMutedText))
-                }
-                .padding(.vertical, 7)
-                .accessibilityElement(children: .combine)
+                RadarCandidateChartLink(candidate: candidate, tickerColor: color(.sourceMutedText))
                 Divider()
             }
             if visible.isEmpty {
@@ -108,5 +100,69 @@ struct RadarScannerDiagnostics: View {
         #else
         44
         #endif
+    }
+}
+
+private struct RadarCandidateChartLink: View {
+    @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var opening = false
+    let candidate: RadarCompanyCandidate
+    let tickerColor: Color
+
+    var body: some View {
+        Button {
+            opening = true
+            Task {
+                let url = await Self.chartURL(for: candidate)
+                opening = false
+                if let url { openURL(url) }
+            }
+        } label: {
+            HStack {
+                Text(RadarSearchKeyword.cleanedCompanyName(candidate.name, symbol: candidate.symbol))
+                    .font(.callout)
+                    .underline()
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
+                Spacer(minLength: 4)
+                Text(candidate.symbol).font(.caption.monospaced())
+                    .foregroundStyle(tickerColor)
+                Image(systemName: opening ? "hourglass" : "arrow.up.right")
+                    .font(.caption)
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(.tint)
+            .padding(.vertical, 7)
+            .frame(minHeight: rowHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(opening)
+        .accessibilityHint("Opens the instrument chart in your browser")
+    }
+
+    private var rowHeight: CGFloat {
+        #if os(macOS)
+        28
+        #else
+        44
+        #endif
+    }
+
+    nonisolated static func chartURL(for candidate: RadarCompanyCandidate) async -> URL? {
+        // Tradegate publishes real-time EUR quotes with an intraday chart keyed by ISIN.
+        if let isin = candidate.isin,
+           isin.range(of: "^[A-Z]{2}[A-Z0-9]{9}[0-9]$", options: .regularExpression) != nil,
+           let url = URL(string: "https://www.tradegatebsx.com/orderbuch.php?isin=\(isin)") {
+            var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 3)
+            request.setValue("text/html", forHTTPHeaderField: "Accept")
+            if let (data, response) = try? await URLSession.shared.data(for: request),
+               (response as? HTTPURLResponse)?.statusCode == 200,
+               String(decoding: data, as: UTF8.self).contains("intraday/\(isin).png") {
+                return url
+            }
+        }
+        guard MarketCandidateFilter.supportsYahooBars(symbol: candidate.symbol) else { return nil }
+        return URL(string: "https://finance.yahoo.com/quote/\(candidate.symbol)/chart/")
     }
 }

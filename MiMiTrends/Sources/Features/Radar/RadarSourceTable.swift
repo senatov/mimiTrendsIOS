@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RadarTelemetrySource: Identifiable {
     let name: String
+    let website: URL?
     let status: String
     let statusColor: Color
     let dotColor: Color
@@ -30,10 +31,18 @@ struct RadarSourceTable: View {
                             .fill(source.dotColor)
                             .frame(width: 6, height: 6)
                             .accessibilityHidden(true)
-                        Text(source.name)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Group {
+                            if let website = source.website {
+                                Link(destination: website) {
+                                    Text(source.name).underline()
+                                }
+                                .foregroundStyle(.tint)
+                            } else {
+                                Text(source.name)
+                            }
+                        }
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         HStack(spacing: 4) {
                             Text(source.status)
                                 .font(statusFont)

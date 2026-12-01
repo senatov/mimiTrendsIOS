@@ -143,11 +143,16 @@ struct RadarSignalColumnWidths {
 }
 
 enum RadarSignalPresentation {
+    static func isDropBouncing(_ signal: ScanResult) -> Bool {
+        signal.signalSource.lowercased() == "rapid crash" &&
+            signal.currentPrice.map { $0 > signal.price } == true
+    }
+
     static func badge(for signal: ScanResult) -> String {
         if signal.dataStatus == RadarGermanWatchCandidates.dataStatus {
             return signal.windowChangePercent < 0 ? "↓ WATCH · LOWER THRESHOLD" : "↑ WATCH · LOWER THRESHOLD"
         }
-        let label = badge(for: signal.signalSource)
+        let label = isDropBouncing(signal) ? "↗ DROP BOUNCE" : badge(for: signal.signalSource)
         if signal.dataStatus == YahooCandleSignalPipeline.delayedVolumeValidatedStatus {
             return "\(label) · Y delayed"
         }
