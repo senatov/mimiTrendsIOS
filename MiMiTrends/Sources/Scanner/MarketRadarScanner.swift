@@ -235,7 +235,10 @@ actor MarketRadarScanner {
             candidates: pool.map { RadarCompanyCandidate(symbol: $0, name: names[$0] ?? $0) },
             prioritySymbols: priority.appendingUnique(Array(drops.prefix(RadarScanPool.maximumShortDrops)))
                 .appendingUnique(watchlist).filter { pool.contains($0) },
-            purchaseSymbols: Set(bought)
+            purchaseSymbols: Set(bought),
+            instrumentISINs: Dictionary(allCandidates.compactMap { candidate in
+                candidate.isin.map { (candidate.symbol, $0) }
+            }, uniquingKeysWith: { first, _ in first })
         )
     }
 

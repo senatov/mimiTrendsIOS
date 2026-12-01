@@ -113,7 +113,8 @@ struct RadarView: View {
                 isEligibleSignal($0)
             },
             watch: germanWatchCandidates.filter { verifiedEIXSymbols.contains($0.symbol) },
-            limit: min(max(maxResults, 5), 100)
+            limit: min(max(maxResults, 5), 100),
+            instrumentISINs: marketCycle?.instrumentISINs ?? [:]
         )
     }
 
@@ -251,7 +252,7 @@ struct RadarView: View {
                 symbol = latest.symbol
             } else if selectedSignal == nil {
                 let requestedSymbol = symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-                selectedSignal = loaded.first { $0.symbol == requestedSymbol }
+                selectedSignal = visible.first { $0.symbol == requestedSymbol }
             }
         } catch {
             historyError = error.localizedDescription

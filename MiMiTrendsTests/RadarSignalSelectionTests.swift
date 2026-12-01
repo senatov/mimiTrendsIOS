@@ -23,6 +23,27 @@ final class RadarSignalSelectionTests: XCTestCase {
         XCTAssertNil(RadarSparklineSeries(bars: bars, eventMillis: 3_600_000))
     }
 
+    func testRadarKeepsNewestEventAcrossListingsOfSameSecurity() {
+        let rise = event("NBIS", source: "Confirmed reversal", at: 180, change: 0.93)
+        let drop = event("YDX.DE", source: "Rapid crash", at: 120, change: -1.26,
+                         dataStatus: YahooCandleSignalPipeline.delayedVolumeValidatedStatus)
+        let watch = event("YDX.DE", source: RadarGermanWatchCandidates.source, at: 240,
+                          dataStatus: RadarGermanWatchCandidates.dataStatus)
+        let other = event("SAP.DE", source: "Rapid crash", at: 90)
+        let identities = ["NBIS": "NL0009805522", "YDX.DE": "NL0009805522", "SAP.DE": "DE0007164600"]
+
+        let selected = RadarSignalSelection.withGermanReserve(
+            [drop, rise, other], watch: [], limit: 2, instrumentISINs: identities
+        )
+        XCTAssertEqual(selected.map(\.symbol), ["NBIS", "SAP.DE"])
+        XCTAssertEqual(selected.first?.windowChangePercent, 0.93)
+
+        let withWatch = RadarSignalSelection.withGermanReserve(
+            [rise], watch: [watch], limit: 2, instrumentISINs: identities
+        )
+        XCTAssertEqual(withWatch.map(\.symbol), ["NBIS"])
+    }
+
     func testKeepsNewestEventForEachSymbol() {
         let signals = [
             event("AAPL", source: "Sustained rise", at: 60),

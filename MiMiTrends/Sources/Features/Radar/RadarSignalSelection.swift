@@ -7,12 +7,30 @@ enum RadarSignalSelection {
             signal.dataStatus == YahooCandleSignalPipeline.delayedVolumeValidatedStatus
     }
 
-    static func withGermanReserve(_ confirmed: [ScanResult], watch: [ScanResult], limit: Int) -> [ScanResult] {
+    static func withGermanReserve(
+        _ confirmed: [ScanResult], watch: [ScanResult], limit: Int, instrumentISINs: [String: String] = [:]
+    ) -> [ScanResult] {
         guard limit > 0 else { return [] }
-        let german = confirmed.filter { MarketCandidateFilter.isGermanSymbol($0.symbol) }
-        let reserve = Array((german.isEmpty ? watch : german).prefix(min(5, limit)))
+        func instrumentKey(_ signal: ScanResult) -> String {
+            instrumentISINs[signal.symbol].map { "isin:\($0)" } ?? "symbol:\(signal.symbol)"
+        }
+        let ordered = confirmed.sorted { left, right in
+            if left.signalEpochMillis != right.signalEpochMillis {
+                return left.signalEpochMillis > right.signalEpochMillis
+            }
+            let leftDelayed = left.dataStatus == YahooCandleSignalPipeline.delayedVolumeValidatedStatus
+            let rightDelayed = right.dataStatus == YahooCandleSignalPipeline.delayedVolumeValidatedStatus
+            if leftDelayed != rightDelayed { return !leftDelayed }
+            return left.symbol < right.symbol
+        }
+        var seen = Set<String>()
+        let unique = ordered.filter { seen.insert(instrumentKey($0)).inserted }
+        let german = unique.filter { MarketCandidateFilter.isGermanSymbol($0.symbol) }
+        let reserve = Array((german.isEmpty ? watch.filter {
+            seen.insert(instrumentKey($0)).inserted
+        } : german).prefix(min(5, limit)))
         let excluded = Set(reserve.map(\.symbol))
-        let others = confirmed.filter { !excluded.contains($0.symbol) }
+        let others = unique.filter { !excluded.contains($0.symbol) }
         let capacity = max(0, limit - reserve.count)
         return (reserve + Array(others.prefix(capacity))).sorted { $0.signalEpochMillis > $1.signalEpochMillis }
     }
