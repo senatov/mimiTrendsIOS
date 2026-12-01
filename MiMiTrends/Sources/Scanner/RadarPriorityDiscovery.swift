@@ -1,19 +1,45 @@
 import Foundation
 
 extension MarketRadarScanner {
+    static func candleBatch(_ symbols: [String], processed: Set<String>, prioritySymbol: String?,
+                            retainedSymbols: [String] = [], discoveryPriority: [String] = [],
+                            urgentSymbols: [String] = [], lastScannedAt: [String: Date], now: Date) -> [String] {
+        let selected = prioritySymbol?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let available = Set(symbols)
+        func byLastCheck(_ first: String, _ second: String) -> Bool {
+            (lastScannedAt[first] ?? .distantPast) < (lastScannedAt[second] ?? .distantPast)
+        }
+        let preferred = (urgentSymbols.sorted(by: byLastCheck) + [selected].compactMap { $0 }
+            + discoveryPriority.sorted(by: byLastCheck) + retainedSymbols.prefix(16) + symbols.prefix(3))
+            .filter { available.contains($0) }
+        var seen = Set<String>()
+        let due = preferred.filter { seen.insert($0).inserted }
+            .filter { now.timeIntervalSince(lastScannedAt[$0] ?? .distantPast) >= 60 }
+        let pending = symbols.filter { !processed.contains($0) }
+        let repeatBudget = min(8, max(4, 16 - pending.count))
+        let repeats = Set(due.filter { processed.contains($0) }.prefix(repeatBudget))
+        let priority = Array(due.filter { !processed.contains($0) || repeats.contains($0) }.prefix(8))
+        let prioritized = Set(priority)
+        return priority + pending.filter { !prioritized.contains($0) }.prefix(16 - priority.count)
+    }
+
     static func recoverMissingISINs(
         _ candidates: [RadarCompanyCandidate], from known: [RadarCompanyCandidate]
     ) -> [RadarCompanyCandidate] {
-        let identities = (candidates + known).compactMap { company in
+        let identities = knownInstrumentISINs(candidates + known)
+        return candidates.map { candidate in
+            guard candidate.isin == nil, let isin = identities[candidate.symbol] else { return candidate }
+            return RadarCompanyCandidate(symbol: candidate.symbol, name: candidate.name, isin: isin)
+        }
+    }
+
+    static func knownInstrumentISINs(_ companies: [RadarCompanyCandidate]) -> [String: String] {
+        let identities = companies.compactMap { company in
             company.isin.map { (symbol: company.symbol, isin: $0) }
         }
-        let bySymbol = Dictionary(grouping: identities, by: \.symbol)
-        return candidates.map { candidate in
-            guard candidate.isin == nil,
-                  let matches = bySymbol[candidate.symbol],
-                  let isin = matches.first?.isin,
-                  matches.allSatisfy({ $0.isin == isin }) else { return candidate }
-            return RadarCompanyCandidate(symbol: candidate.symbol, name: candidate.name, isin: isin)
+        return Dictionary(grouping: identities, by: \.symbol).compactMapValues { matches in
+            guard let isin = matches.first?.isin, matches.allSatisfy({ $0.isin == isin }) else { return nil }
+            return isin
         }
     }
 
@@ -86,5 +112,33 @@ extension MarketRadarScanner {
             }
         }
         reportedPriority = reported
+    }
+}
+
+
+struct RadarQueueTiming {
+    private var members = Set<String>()
+    private var enteredAt: [String: Date] = [:]
+
+    mutating func update(symbols: [String], now: Date) {
+        let current = Set(symbols)
+        enteredAt = enteredAt.filter { current.contains($0.key) }
+        for symbol in current.subtracting(members) { enteredAt[symbol] = now }
+        members = current
+    }
+
+    mutating func recordFirstChecks(
+        _ symbols: [String], urgent: Set<String>, preferred: Set<String>, now: Date
+    ) {
+        var delays: [String: [Int]] = [:]
+        for symbol in symbols {
+            guard let entered = enteredAt.removeValue(forKey: symbol) else { continue }
+            let source = urgent.contains(symbol) ? "drop" : preferred.contains(symbol) ? "preferred" : "discovery"
+            delays[source, default: []].append(Int(max(0, now.timeIntervalSince(entered)) * 1_000))
+        }
+        for (source, samples) in delays.sorted(by: { $0.key < $1.key }) {
+            AppDiagnostics.shared.record(.info, "Radar", "candidate-first-check",
+                "source=\(source) count=\(samples.count) waitMinMs=\(samples.min() ?? 0) waitMaxMs=\(samples.max() ?? 0)")
+        }
     }
 }

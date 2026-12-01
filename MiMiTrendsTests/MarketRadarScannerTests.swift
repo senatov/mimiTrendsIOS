@@ -88,6 +88,40 @@ final class MarketRadarScannerTests: XCTestCase {
         XCTAssertFalse(batch.contains("E"))
     }
 
+    func testNewDropJumpsTheQueueAndRepeatsLeaveRoomForTwelvePendingSymbols() {
+        let symbols = (0..<40).map { "S\($0)" }
+        let processed = Set(symbols.prefix(16))
+        let batch = MarketRadarScanner.candleBatch(symbols, processed: processed,
+            prioritySymbol: "S0", discoveryPriority: Array(symbols.prefix(12)),
+            urgentSymbols: ["S39"], lastScannedAt: [:], now: Date())
+
+        XCTAssertEqual(batch.first, "S39")
+        XCTAssertEqual(batch.count, 16)
+        XCTAssertEqual(batch.filter { !processed.contains($0) }.count, 12)
+    }
+
+    func testKnownListingsShareOneSlotAndShortDropChoosesItsOwnVenue() {
+        let identities = ["NBIS": "NL0009805522", "YDX.DE": "NL0009805522"]
+        let ranked = ["NBIS", "YDX.DE"] + (0..<260).map { "S\($0)" }
+        let pool = RadarScanPool.withRetainedSymbols([], ranked: ranked, watchlist: ["NBIS"],
+                                                      drops: ["YDX.DE"], instrumentISINs: identities)
+
+        XCTAssertEqual(pool.count, RadarScanPool.maximumSymbols)
+        XCTAssertEqual(pool.first, "YDX.DE")
+        XCTAssertFalse(pool.contains("NBIS"))
+        XCTAssertTrue(pool.contains("S253"))
+    }
+
+    func testFundamentalsDoNotJumpDiscoveryLanesOrMarketPeerGroups() {
+        let pool = RadarScanPool.prioritizedSymbols(
+            activeUS: ["A", "B", "C", "D", "E"], activeGerman: ["SAP.DE"], strongUS: ["RISE"],
+            volatileUS: ["VOL"], volatileGerman: [], germanOpen: true, usOpen: true,
+            fcfYields: ["B": 0.02, "E": 1, "VOL": 1]
+        )
+
+        XCTAssertEqual(pool, ["RISE", "B", "SAP.DE", "A", "C", "D", "E", "VOL"])
+    }
+
     func testYahooRateLimitDoesNotRetryAlternateHost() async {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [YahooRateLimitURLProtocol.self]

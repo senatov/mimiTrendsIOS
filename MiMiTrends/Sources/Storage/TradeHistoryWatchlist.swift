@@ -116,12 +116,16 @@ actor TradeHistoryWatchlist {
     }
 
     static func rankDiscovery(_ symbols: [String], fcfYields: [String: Double]) -> [String] {
-        // Preserve the market ranking among candidates with the same cash-flow category.
-        func category(_ symbol: String) -> Int {
-            let yield = fcfYields[symbol] ?? 0
-            return yield > 0 ? 2 : yield < 0 ? 0 : 1
+        let peerGroupSize = 4
+        func yield(_ symbol: String) -> Double {
+            guard let value = fcfYields[symbol], value.isFinite else { return 0 }
+            return value
         }
-        return symbols.sorted { category($0) > category($1) }
+        // Keep the market ranking between groups of nearby candidates.
+        return stride(from: 0, to: symbols.count, by: peerGroupSize).flatMap { start in
+            symbols[start..<min(start + peerGroupSize, symbols.count)]
+                .sorted { yield($0) > yield($1) }
+        }
     }
 
     private static var calendar: Calendar {

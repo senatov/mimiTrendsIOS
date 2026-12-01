@@ -21,13 +21,14 @@ struct MarketRadarCycle: Sendable {
     var prioritySymbols: [String] = []
     var purchaseSymbols: Set<String> = []
     var instrumentISINs: [String: String] = [:]
+    var urgentSymbols: [String] = []
 
     func reporting(_ scan: MarketScanProgress, cooldown: Date?) -> Self {
         Self(yahoo: yahoo, tradingView: tradingView, yahooCooldownUntil: cooldown,
              initialScanProcessed: scan.processed, initialScanTotal: scan.total,
              scannedSymbols: scan.successful, companyNames: companyNames,
              progress: scan, candidates: candidates, prioritySymbols: prioritySymbols,
-             purchaseSymbols: purchaseSymbols, instrumentISINs: instrumentISINs)
+             purchaseSymbols: purchaseSymbols, instrumentISINs: instrumentISINs, urgentSymbols: urgentSymbols)
     }
 }
 

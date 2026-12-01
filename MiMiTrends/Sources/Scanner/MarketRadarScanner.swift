@@ -28,6 +28,7 @@ actor MarketRadarScanner {
     private var candleScanRound = 0
     private var nextScanRoundAt: Date = .distantPast
     private var lastCandleScanAt: [String: Date] = [:]
+    private var queueTiming = RadarQueueTiming()
 
     func scan(enabledProviders: Set<MarketProvider> = Set(MarketProvider.allCases),
               retainedSymbols: [String] = []) async throws -> MarketRadarCycle {
@@ -82,9 +83,10 @@ actor MarketRadarScanner {
         let purchases = enabledProviders.contains(.yahoo)
             ? await loadRecentPurchases(candidates: discoveredCompanies, useTradingView: enabledProviders.contains(.tradingView))
             : TradeHistoryWatchlist.Snapshot(entries: [], fcfYields: [:])
+        let unavailable = await YahooSymbolResolutionStore.shared.skippedSymbols()
         previousSessions = sessions
         return candidateCycle(sessions: sessions, enabledProviders: enabledProviders,
-                              retainedSymbols: retainedSymbols, watchlist: watched, purchases: purchases)
+                              retainedSymbols: retainedSymbols, watchlist: watched, purchases: purchases, unavailable: unavailable)
     }
 
     private func pruneCandidateCache(_ store: RadarCandidateStore) async {
@@ -185,7 +187,7 @@ actor MarketRadarScanner {
     private func candidateCycle(sessions: RadarTradingSessions,
                                 enabledProviders: Set<MarketProvider>,
                                 retainedSymbols: [String], watchlist: [String],
-                                purchases: TradeHistoryWatchlist.Snapshot) -> MarketRadarCycle {
+                                purchases: TradeHistoryWatchlist.Snapshot, unavailable: Set<String>) -> MarketRadarCycle {
         let enabled = enabledProviders.contains(.tradingView) && enabledProviders.contains(.yahoo)
         let eligibleUS = Self.eixCandidates(usCandidates, availableISINs: eixISINs)
         let eligibleGerman = Self.eixCandidates(germanCandidates, availableISINs: eixISINs)
@@ -200,10 +202,11 @@ actor MarketRadarScanner {
             activeUS: activeUS.map(\.symbol), activeGerman: activeGerman.map(\.symbol),
             strongUS: strongUS.map(\.symbol), strongGerman: strongGerman.map(\.symbol),
             volatileUS: eligibleUS.map(\.symbol), volatileGerman: eligibleGerman.map(\.symbol),
-            germanOpen: sessions.german == .regular, usOpen: sessions.us.isTrading
+            germanOpen: sessions.german == .regular, usOpen: sessions.us.isTrading,
+            fcfYields: purchases.fcfYields, excluded: unavailable, candidateLimit: Int.max
         ) : []
         func isOpen(_ symbol: String) -> Bool {
-            MarketCandidateFilter.supportsYahooBars(symbol: symbol) &&
+            !unavailable.contains(symbol) && MarketCandidateFilter.supportsYahooBars(symbol: symbol) &&
                 (MarketCandidateFilter.isGermanSymbol(symbol)
                     ? sessions.german == .regular : sessions.us.isTrading)
         }
@@ -213,14 +216,15 @@ actor MarketRadarScanner {
         let drops = enabled ? Self.eixCandidates(dropCandidates, availableISINs: eixISINs)
             .map(\.symbol).filter(isOpen) : []
         let watched = bought.filter(isOpen).appendingUnique(watchlist.filter(isOpen))
-        let discovery = TradeHistoryWatchlist.rankDiscovery(ranked, fcfYields: purchases.fcfYields)
-        let pool = RadarScanPool.withRetainedSymbols(enabled ? retained : [], ranked: discovery,
-                                                     watchlist: watched, drops: drops)
+        let allCandidates = discoveredCompanies
+        let instrumentISINs = Self.knownInstrumentISINs(allCandidates)
+        let urgent = Array(RadarScanPool.distinctListings(drops, instrumentISINs: instrumentISINs)
+            .prefix(RadarScanPool.maximumShortDrops))
+        let pool = RadarScanPool.withRetainedSymbols(enabled ? retained : [], ranked: ranked,
+                                                     watchlist: watched, drops: urgent, instrumentISINs: instrumentISINs)
         logPriority(watchlist: bought.appendingUnique(watchlist), pool: pool, drops: enabled ? dropCandidates : [],
                     verified: verifiedEIXSymbols())
 
-        let allCandidates = dropCandidates + strongUSCandidates + strongGermanCandidates +
-            activeUSCandidates + activeGermanCandidates + usCandidates + germanCandidates
         let names = Dictionary(purchases.entries.compactMap { entry in entry.radarSymbol.map { ($0, entry.name) } }
             + allCandidates.map { ($0.symbol, $0.name) },
                                uniquingKeysWith: { first, _ in first })
@@ -233,12 +237,8 @@ actor MarketRadarScanner {
                 issues: [tradingViewTotals.lastErrorMessage].compactMap { $0 },
                 activeSymbols: [], lastUpdatedAt: nil),
             candidates: pool.map { RadarCompanyCandidate(symbol: $0, name: names[$0] ?? $0) },
-            prioritySymbols: priority.appendingUnique(Array(drops.prefix(RadarScanPool.maximumShortDrops)))
-                .appendingUnique(watchlist).filter { pool.contains($0) },
-            purchaseSymbols: Set(bought),
-            instrumentISINs: Dictionary(allCandidates.compactMap { candidate in
-                candidate.isin.map { (candidate.symbol, $0) }
-            }, uniquingKeysWith: { first, _ in first })
+            prioritySymbols: priority.appendingUnique(watchlist).filter { pool.contains($0) },
+            purchaseSymbols: Set(bought), instrumentISINs: instrumentISINs, urgentSymbols: urgent
         )
     }
 
@@ -285,27 +285,11 @@ actor MarketRadarScanner {
             : Array(pending.prefix(max(0, limit)))
     }
 
-    static func candleBatch(_ symbols: [String], processed: Set<String>, prioritySymbol: String?,
-                            retainedSymbols: [String] = [], discoveryPriority: [String] = [],
-                            lastScannedAt: [String: Date], now: Date) -> [String] {
-        let selected = prioritySymbol?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        let discovery = discoveryPriority.sorted {
-            (lastScannedAt[$0] ?? .distantPast) < (lastScannedAt[$1] ?? .distantPast)
-        }
-        let preferred = ([selected].compactMap { $0 } + discovery + retainedSymbols.prefix(16) + symbols.prefix(3))
-            .filter { symbols.contains($0) }
-        var seen = Set<String>()
-        let due = preferred.filter { seen.insert($0).inserted }
-            .filter { now.timeIntervalSince(lastScannedAt[$0] ?? .distantPast) >= 60 }
-        let priority = Array(due.prefix(8))
-        let pending = symbols.filter { !processed.contains($0) && !priority.contains($0) }
-        return priority + Array(pending.prefix(16 - priority.count))
-    }
-
     func scanCandles(_ cycle: MarketRadarCycle, enabled: Bool,
                      prioritySymbol: String? = nil,
                      retainedSymbols: [String] = []) async -> (cycle: MarketRadarCycle, recordedSignal: Bool) {
         let symbols = cycle.candidates.map(\.symbol)
+        queueTiming.update(symbols: enabled ? symbols : [], now: Date())
         candleOutcomes = candleOutcomes.filter { symbols.contains($0.key) }
         lastCandleScanAt = lastCandleScanAt.filter { symbols.contains($0.key) }
         guard enabled, !symbols.isEmpty else { return (cycle, false) }
@@ -323,16 +307,20 @@ actor MarketRadarScanner {
         }
         guard let candleStore else { return (cycle, false) }
         let skipped = await YahooSymbolResolutionStore.shared.skippedSymbols()
-        let diagnosticsSymbols = Set(cycle.prioritySymbols)
+        let urgentSymbols = Set(cycle.urgentSymbols)
+        let diagnosticsSymbols = Set(cycle.prioritySymbols).union(urgentSymbols)
         let batch = Self.candleBatch(symbols, processed: Set(candleOutcomes.keys),
                                      prioritySymbol: prioritySymbol, retainedSymbols: retainedSymbols,
-                                     discoveryPriority: cycle.prioritySymbols, lastScannedAt: lastCandleScanAt, now: Date())
+                                     discoveryPriority: cycle.prioritySymbols, urgentSymbols: cycle.urgentSymbols,
+                                     lastScannedAt: lastCandleScanAt, now: Date())
         var recordedSignal = false
         if let cooldown = candleCooldownUntil, Date() >= cooldown { candleCooldownUntil = nil }
         if candleCooldownUntil == nil {
             let settings = RadarScanPreferencesStore.load()
             for start in stride(from: 0, to: batch.count, by: 4) {
                 let chunk = Array(batch[start..<min(start + 4, batch.count)])
+                queueTiming.recordFirstChecks(chunk.filter { !skipped.contains($0) },
+                    urgent: urgentSymbols, preferred: diagnosticsSymbols, now: Date())
                 let yahoo = self.yahoo
                 let results = await withTaskGroup(of: SymbolOutcome.self, returning: [SymbolOutcome].self) { group in
                     for symbol in chunk {
