@@ -9,12 +9,14 @@ from finalize_installer_window import main, plist_blobs
 
 
 class InstallerWindowTests(unittest.TestCase):
-    def test_hides_tab_bar_without_changing_background(self):
+    def test_hides_finder_controls_without_changing_other_settings(self):
         window = {
-            "ShowToolbar": False,
-            "ShowStatusBar": False,
+            "ShowToolbar": True,
+            "ShowStatusBar": True,
             "ShowTabView": True,
-            "ShowSidebar": False,
+            "ShowSidebar": True,
+            "ShowPathbar": False,
+            "ContainerShowSidebar": True,
         }
         icons = {
             "backgroundType": 2,
@@ -32,7 +34,9 @@ class InstallerWindowTests(unittest.TestCase):
             main(path)
             values = [value for _, _, _, value in plist_blobs(path.read_bytes())]
             self.assertEqual(path.stat().st_size, original_size)
-            self.assertFalse(values[0]["ShowTabView"])
+            self.assertEqual(values[0], window | {
+                "ShowToolbar": False, "ShowStatusBar": False, "ShowTabView": False, "ShowSidebar": False,
+            })
             self.assertEqual(values[1], icons)
 
     def test_rejects_missing_installer_background(self):

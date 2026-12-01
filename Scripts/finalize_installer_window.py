@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate Finder's installer view and hide its tab bar in .DS_Store."""
+"""Validate Finder's installer view and hide its navigation controls in .DS_Store."""
 
 import plistlib
 import sys
@@ -30,7 +30,10 @@ def plist_blobs(data: bytes):
         start += 8
 
 
-def set_boolean_in_plist(blob: bytes, key: str, value: bool) -> bytes:
+WINDOW_CONTROLS = {"ShowToolbar", "ShowStatusBar", "ShowSidebar", "ShowTabView", "ShowPathbar"}
+
+
+def hide_window_controls(blob: bytes, window: dict) -> bytes:
     trailer = blob[-32:]
     offset_size, ref_size = trailer[6:8]
     count = int.from_bytes(trailer[8:16], "big")
@@ -49,6 +52,16 @@ def set_boolean_in_plist(blob: bytes, key: str, value: bool) -> bytes:
         int.from_bytes(blob[root + 1 + index * ref_size : root + 1 + (index + 1) * ref_size], "big")
         for index in range(2 * entries)
     ]
+    controls = WINDOW_CONTROLS.intersection(window)
+    if any(type(window[key]) is not bool for key in controls):
+        raise ValueError("Finder window controls are not Boolean")
+    if not any(window[key] for key in controls):
+        return blob
+    false_ref = next((index for index, offset in enumerate(offsets) if blob[offset] == 0x08), None)
+    if false_ref is None:
+        raise ValueError("Finder window settings have no hidden control to reference")
+
+    # Binary plists share Boolean objects. Rewrite only these dictionary references.
     updated = bytearray(blob)
     for index in range(entries):
         key_offset = offsets[refs[index]]
@@ -56,16 +69,14 @@ def set_boolean_in_plist(blob: bytes, key: str, value: bool) -> bytes:
         if key_marker >> 4 != 0x5 or key_marker & 0xF == 0xF:
             continue
         length = key_marker & 0xF
-        if blob[key_offset + 1 : key_offset + 1 + length].decode("ascii") != key:
-            continue
-        value_offset = offsets[refs[entries + index]]
-        if blob[value_offset] not in (0x08, 0x09):
-            raise ValueError(f"{key} is not a Boolean")
-        updated[value_offset] = 0x09 if value else 0x08
-        if plistlib.loads(updated)[key] != value:
-            raise ValueError(f"Could not update {key}")
-        return bytes(updated)
-    raise ValueError(f"Finder window settings do not contain {key}")
+        key = blob[key_offset + 1 : key_offset + 1 + length].decode("ascii")
+        if key in controls:
+            value_ref = root + 1 + (entries + index) * ref_size
+            updated[value_ref : value_ref + ref_size] = false_ref.to_bytes(ref_size, "big")
+    expected = window | dict.fromkeys(controls, False)
+    if plistlib.loads(updated) != expected:
+        raise ValueError("Could not hide Finder window controls")
+    return bytes(updated)
 
 
 def main(path: Path) -> None:
@@ -74,13 +85,11 @@ def main(path: Path) -> None:
     for start, end, blob, value in plist_blobs(data):
         if isinstance(value, dict) and "ShowTabView" in value:
             window = value
-            data[start:end] = set_boolean_in_plist(blob, "ShowTabView", False)
+            data[start:end] = hide_window_controls(blob, window)
         elif isinstance(value, dict) and "backgroundType" in value:
             icons = value
     if window is None or icons is None:
         raise ValueError("Finder did not save installer window settings")
-    if window.get("ShowToolbar") or window.get("ShowStatusBar") or window.get("ShowSidebar"):
-        raise ValueError("Finder saved a standard window instead of the installer layout")
     background = icons.get("backgroundImageAlias", b"")
     if icons.get("backgroundType") != 2 or b"background.png" not in background:
         raise ValueError("Finder did not save the installer background")
