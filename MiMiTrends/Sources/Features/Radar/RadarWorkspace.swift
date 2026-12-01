@@ -9,8 +9,7 @@ struct RadarWorkspace<Signals: View, Sources: View, Plot: View>: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("radar.wideTopRatio.v2") private var savedTopRatio = 0.62
-    @State private var topDrag: Double?
-    @State private var topStart: Double?
+    @GestureState private var chartDividerOffset: CGFloat = 0
 
     var body: some View {
         VStack(spacing: 6) {
@@ -32,10 +31,8 @@ struct RadarWorkspace<Signals: View, Sources: View, Plot: View>: View {
     }
 
     private func splitWorkspace(size: CGSize) -> some View {
-        let topHeight = RadarPaneLayout.wideTopHeight(
-            totalHeight: size.height, ratio: topDrag ?? savedTopRatio
-        )
         let availableHeight = size.height - RadarPaneLayout.handleSize
+        let topHeight = chartTopHeight(availableHeight: availableHeight, offset: chartDividerOffset)
         return VStack(spacing: 0) {
             radarAndSources(width: size.width)
                 .frame(height: topHeight)
@@ -53,9 +50,7 @@ struct RadarWorkspace<Signals: View, Sources: View, Plot: View>: View {
                 .frame(width: signalWidth, alignment: .leading)
                 .frame(maxHeight: .infinity)
             if showingSources && inlineDrawer {
-                ScrollView(.vertical) {
-                    sources().fixedSize(horizontal: false, vertical: true)
-                }
+                sources()
                 .frame(width: drawerWidth)
                 .transition(.move(edge: .trailing).combined(with: .opacity))
             }
@@ -67,7 +62,7 @@ struct RadarWorkspace<Signals: View, Sources: View, Plot: View>: View {
             set: { showingSources = $0 }
         )) {
             NavigationStack {
-                ScrollView { sources().padding(12) }
+                sources().padding(12)
                     .frame(minWidth: 280, minHeight: 300)
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
@@ -83,24 +78,21 @@ struct RadarWorkspace<Signals: View, Sources: View, Plot: View>: View {
     private func chartSplitHandle(topHeight: CGFloat, availableHeight: CGFloat) -> some View {
         RadarSplitHandle(
             axis: .rows, value: Double(topHeight / availableHeight),
-            onDrag: { delta in
-                if topStart == nil { topStart = savedTopRatio }
-                topDrag = Double(RadarPaneLayout.wideTopHeight(
-                    totalHeight: availableHeight + RadarPaneLayout.handleSize,
-                    ratio: (topStart ?? savedTopRatio) + Double(delta / availableHeight)
-                ) / availableHeight)
-            },
-            onFinish: {
-                if let topDrag { savedTopRatio = topDrag }
-                topDrag = nil
-                topStart = nil
+            label: "Resize panels and chart", size: RadarPaneLayout.handleSize, dragOffset: $chartDividerOffset,
+            onFinish: { offset in
+                savedTopRatio = Double(chartTopHeight(availableHeight: availableHeight, offset: offset) / availableHeight)
             },
             onAdjust: { direction in
-                savedTopRatio = Double(RadarPaneLayout.wideTopHeight(
-                    totalHeight: availableHeight + RadarPaneLayout.handleSize,
-                    ratio: savedTopRatio + Double(direction) * 0.05
-                ) / availableHeight)
+                let offset = CGFloat(direction) * availableHeight * 0.05
+                savedTopRatio = Double(chartTopHeight(availableHeight: availableHeight, offset: offset) / availableHeight)
             }
         )
+    }
+
+    private func chartTopHeight(availableHeight: CGFloat, offset: CGFloat) -> CGFloat {
+        let start = RadarPaneLayout.wideTopHeight(
+            totalHeight: availableHeight + RadarPaneLayout.handleSize, ratio: savedTopRatio
+        )
+        return RadarPaneLayout.clamp(start + offset, minimum: 180, maximum: availableHeight - 100)
     }
 }

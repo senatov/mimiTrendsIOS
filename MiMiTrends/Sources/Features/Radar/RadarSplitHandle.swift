@@ -8,8 +8,10 @@ enum RadarSplitAxis {
 struct RadarSplitHandle: View {
     let axis: RadarSplitAxis
     let value: Double
-    let onDrag: (CGFloat) -> Void
-    let onFinish: () -> Void
+    let label: String
+    let size: CGFloat
+    let dragOffset: GestureState<CGFloat>
+    let onFinish: (CGFloat) -> Void
     let onAdjust: (Int) -> Void
 
     @Environment(\.colorScheme) private var colorScheme
@@ -33,19 +35,22 @@ struct RadarSplitHandle: View {
                 )
         }
         .frame(
-            width: axis == .columns ? RadarPaneLayout.handleSize : nil,
-            height: axis == .rows ? RadarPaneLayout.handleSize : nil
+            width: axis == .columns ? size : nil,
+            height: axis == .rows ? size : nil
         )
         .contentShape(Rectangle())
         .gesture(
-            DragGesture(minimumDistance: 0, coordinateSpace: .global)
-                .onChanged { movement in
-                    onDrag(axis == .columns ? movement.translation.width : movement.translation.height)
+            DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                .updating(dragOffset) { movement, offset, _ in
+                    offset = translation(movement)
                 }
-                .onEnded { _ in onFinish() }
+                .onEnded { onFinish(translation($0)) }
         )
+        #if os(macOS)
+        .pointerStyle(axis == .columns ? .columnResize : .rowResize)
+        #endif
         .accessibilityElement()
-        .accessibilityLabel(axis == .columns ? "Resize Radar and Sources" : "Resize panels and chart")
+        .accessibilityLabel(label)
         .accessibilityValue("\(Int(value * 100)) percent")
         .accessibilityAdjustableAction { direction in
             switch direction {
@@ -54,5 +59,9 @@ struct RadarSplitHandle: View {
             @unknown default: break
             }
         }
+    }
+
+    private func translation(_ movement: DragGesture.Value) -> CGFloat {
+        axis == .columns ? movement.translation.width : movement.translation.height
     }
 }

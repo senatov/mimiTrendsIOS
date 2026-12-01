@@ -3,55 +3,78 @@ import SwiftUI
 struct RadarSourcePanel: View {
     @Environment(RadarTableColorStore.self) private var tableColors
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let lsStatus: LSCandidateStatus?
     let marketCycle: MarketRadarCycle?
-    @AppStorage("radar.scannerCandidatesHeight.v1") private var savedCandidatesHeight = 200.0
-    @State private var draggedCandidatesHeight: Double?
-    @State private var candidatesDragStart: Double?
+    @AppStorage("radar.sourcesHeightRatio.v1") private var savedSourcesRatio = -1.0
+    @GestureState private var dividerOffset: CGFloat = 0
+    @State private var candidateSearch = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Sources")
-                    .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Divider()
-                RadarSourceTable(sources: telemetrySources)
-            }
-            .frame(maxWidth: .infinity, alignment: .topLeading)
-            .foregroundStyle(tableColor(.sourceBodyText))
-            .background(tableColor(.sourceTableFill), in: RoundedRectangle(cornerRadius: 10))
-            .trendsPanel()
-            if marketCycle != nil {
-                RadarSplitHandle(
-                    axis: .rows,
-                    value: min(1, max(0, candidatesHeight / 600)),
-                    onDrag: { delta in
-                        if candidatesDragStart == nil { candidatesDragStart = savedCandidatesHeight }
-                        draggedCandidatesHeight = min(600, max(110, (candidatesDragStart ?? savedCandidatesHeight) + Double(delta)))
-                    },
-                    onFinish: {
-                        if let draggedCandidatesHeight { savedCandidatesHeight = draggedCandidatesHeight }
-                        draggedCandidatesHeight = nil
-                        candidatesDragStart = nil
-                    },
-                    onAdjust: { direction in
-                        savedCandidatesHeight = min(600, max(110, savedCandidatesHeight + Double(direction * 30)))
+        GeometryReader { geometry in
+            if marketCycle != nil, !dynamicTypeSize.isAccessibilitySize,
+               RadarPaneLayout.canSplitSources(totalHeight: geometry.size.height) {
+                splitPanels(totalHeight: geometry.size.height)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        sourceSummary.trendsPanel()
+                        if marketCycle != nil { candidates(scrollsList: false) }
                     }
-                )
-                .accessibilityLabel("Resize Sources and Scanner Candidates")
-                RadarScannerDiagnostics(
-                    candidates: marketCycle?.candidates ?? [],
-                    progress: marketCycle?.progress,
-                    listHeight: CGFloat(candidatesHeight)
-                )
+                }
             }
         }
-        .fixedSize(horizontal: false, vertical: true)
     }
 
-    private var candidatesHeight: Double { draggedCandidatesHeight ?? savedCandidatesHeight }
+    private func splitPanels(totalHeight: CGFloat) -> some View {
+        let available = totalHeight - RadarPaneLayout.sourceHandleSize
+        let height = sourcesHeight(available: available, offset: dividerOffset)
+        return VStack(spacing: 0) {
+            ScrollView { sourceSummary }
+                .trendsPanel()
+                .frame(height: height)
+                .clipped()
+            RadarSplitHandle(
+                axis: .rows, value: Double(height / available),
+                label: "Resize Sources and Scanner Candidates", size: RadarPaneLayout.sourceHandleSize,
+                dragOffset: $dividerOffset,
+                onFinish: { offset in
+                    savedSourcesRatio = Double(sourcesHeight(available: available, offset: offset) / available)
+                },
+                onAdjust: { direction in
+                    savedSourcesRatio = Double(sourcesHeight(available: available, offset: CGFloat(direction * 30)) / available)
+                }
+            )
+            candidates(scrollsList: true)
+                .frame(height: available - height)
+        }
+    }
+
+    private func sourcesHeight(available: CGFloat, offset: CGFloat) -> CGFloat {
+        RadarPaneLayout.sourcesHeight(availableHeight: available, ratio: savedSourcesRatio, offset: offset)
+    }
+
+    private var sourceSummary: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Sources")
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Divider()
+            RadarSourceTable(sources: telemetrySources)
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .foregroundStyle(tableColor(.sourceBodyText))
+        .background(tableColor(.sourceTableFill), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func candidates(scrollsList: Bool) -> some View {
+        RadarScannerDiagnostics(
+            candidates: marketCycle?.candidates ?? [],
+            progress: marketCycle?.progress,
+            scrollsList: scrollsList, search: $candidateSearch
+        )
+    }
 
     private var telemetrySources: [RadarTelemetrySource] {
         [

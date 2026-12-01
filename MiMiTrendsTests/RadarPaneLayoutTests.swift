@@ -15,6 +15,22 @@ final class RadarPaneLayoutTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(834, RadarPaneLayout.minimumInlineSourceWidth)
     }
 
+    func testSourcesDividerMovesInDragDirectionAndKeepsBothPanesVisible() {
+        let available: CGFloat = 490
+        XCTAssertEqual(RadarPaneLayout.sourcesHeight(availableHeight: available, ratio: -1), 170)
+        XCTAssertEqual(RadarPaneLayout.sourcesHeight(availableHeight: available, ratio: -1, offset: 45), 215)
+        XCTAssertEqual(RadarPaneLayout.sourcesHeight(availableHeight: available, ratio: -1, offset: -45), 125)
+        XCTAssertEqual(RadarPaneLayout.sourcesHeight(availableHeight: available, ratio: -1, offset: -500), 78)
+        XCTAssertEqual(RadarPaneLayout.sourcesHeight(availableHeight: available, ratio: -1, offset: 500), 300)
+    }
+
+    func testSourcesDividerStartsAtTheVisiblePositionAfterWindowResize() {
+        let available: CGFloat = 300
+        XCTAssertEqual(RadarPaneLayout.sourcesHeight(availableHeight: available, ratio: 0.8), 110)
+        XCTAssertEqual(RadarPaneLayout.sourcesHeight(availableHeight: available, ratio: 0.8, offset: -10), 100)
+        XCTAssertFalse(RadarPaneLayout.canSplitSources(totalHeight: 250))
+    }
+
     func testWidePanelsAndChartFitShortIPadWorkspace() {
         let totalHeight: CGFloat = 350
         let panels = RadarPaneLayout.wideTopHeight(totalHeight: totalHeight, ratio: 0.62)

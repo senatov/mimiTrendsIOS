@@ -6,8 +6,8 @@ struct RadarScannerDiagnostics: View {
     @Environment(\.colorScheme) private var colorScheme
     let candidates: [RadarCompanyCandidate]
     let progress: MarketScanProgress?
-    let listHeight: CGFloat
-    @State private var search = ""
+    let scrollsList: Bool
+    @Binding var search: String
     @FocusState private var searchFocused: Bool
 
     private var visible: [RadarCompanyCandidate] {
@@ -63,33 +63,39 @@ struct RadarScannerDiagnostics: View {
                                       lineWidth: searchFocused ? 2 : 1.5)
                 }
             }
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(visible, id: \.symbol) { candidate in
-                        HStack {
-                            Text(RadarSearchKeyword.cleanedCompanyName(candidate.name, symbol: candidate.symbol))
-                                .font(.callout).lineLimit(1)
-                            Spacer(minLength: 4)
-                            Text(candidate.symbol).font(.caption.monospaced())
-                                .foregroundStyle(color(.sourceMutedText))
-                        }
-                        .padding(.vertical, 7)
-                        .accessibilityElement(children: .combine)
-                        Divider()
-                    }
-                    if visible.isEmpty {
-                        Text(candidates.isEmpty ? "Preparing the scan pool…" : "No matching candidates")
-                            .font(.callout).padding(.vertical, 12)
-                    }
-                }
+            if scrollsList {
+                ScrollView { candidateRows }
+                    .frame(maxHeight: .infinity)
+            } else {
+                candidateRows
             }
-            .frame(height: listHeight)
             Text("Candle signals use fresh Yahoo minute bars with reported volume. German Yahoo candles are delayed.")
                 .font(.caption2).foregroundStyle(color(.sourceMutedText))
         }
         .foregroundStyle(color(.sourceBodyText))
         .background(color(.sourceTableFill), in: RoundedRectangle(cornerRadius: 10))
         .trendsPanel()
+    }
+
+    private var candidateRows: some View {
+        LazyVStack(alignment: .leading, spacing: 0) {
+            ForEach(visible, id: \.symbol) { candidate in
+                HStack {
+                    Text(RadarSearchKeyword.cleanedCompanyName(candidate.name, symbol: candidate.symbol))
+                        .font(.callout).lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text(candidate.symbol).font(.caption.monospaced())
+                        .foregroundStyle(color(.sourceMutedText))
+                }
+                .padding(.vertical, 7)
+                .accessibilityElement(children: .combine)
+                Divider()
+            }
+            if visible.isEmpty {
+                Text(candidates.isEmpty ? "Preparing the scan pool…" : "No matching candidates")
+                    .font(.callout).padding(.vertical, 12)
+            }
+        }
     }
 
     private func color(_ role: RadarTableColorRole) -> Color {

@@ -16,6 +16,30 @@ enum RadarPaneLayout {
             (sourcesOpen ? sourceDrawerWidth(totalWidth: totalWidth) + paneSpacing : 0))
     }
 
+    static let minimumSourcesHeight: CGFloat = 78
+    static let minimumCandidatesHeight: CGFloat = 190
+    static let defaultSourcesHeight: CGFloat = 170
+    static let sourceHandleSize: CGFloat = {
+        #if os(macOS)
+        14
+        #else
+        44
+        #endif
+    }()
+
+    static func canSplitSources(totalHeight: CGFloat) -> Bool {
+        totalHeight > minimumSourcesHeight + sourceHandleSize + minimumCandidatesHeight
+    }
+
+    static func sourcesHeight(availableHeight: CGFloat, ratio: Double, offset: CGFloat = 0) -> CGFloat {
+        let desired = ratio.isFinite && ratio >= 0
+            ? availableHeight * safeRatio(ratio, fallback: 0) : defaultSourcesHeight
+        let start = clamp(desired, minimum: minimumSourcesHeight,
+                          maximum: availableHeight - minimumCandidatesHeight)
+        return clamp(start + offset, minimum: minimumSourcesHeight,
+                     maximum: availableHeight - minimumCandidatesHeight)
+    }
+
     static func wideTopHeight(totalHeight: CGFloat, ratio: Double) -> CGFloat {
         let available = max(0, totalHeight - handleSize)
         return clamp(available * safeRatio(ratio, fallback: 0.62),
