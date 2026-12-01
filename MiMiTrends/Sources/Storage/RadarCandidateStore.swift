@@ -35,6 +35,20 @@ actor RadarCandidateStore {
         return snapshot.candidates
     }
 
+    func cachedInstrumentISINs() -> [String: String] {
+        let urls = (try? FileManager.default.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: nil
+        )) ?? []
+        let decoder = JSONDecoder()
+        let snapshots = urls.compactMap { url -> Snapshot? in
+            guard url.pathExtension == "json", let data = try? Data(contentsOf: url) else { return nil }
+            return try? decoder.decode(Snapshot.self, from: data)
+        }.sorted { $0.savedAt > $1.savedAt }
+        return Dictionary(snapshots.flatMap(\.candidates).compactMap { candidate in
+            candidate.isin.map { (candidate.symbol, $0) }
+        }, uniquingKeysWith: { newest, _ in newest })
+    }
+
     func saveCandidateSnapshot(_ candidates: [RadarCompanyCandidate], source: String) throws {
         guard !candidates.isEmpty else { return }
         let url = try fileURL(source: source)

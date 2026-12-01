@@ -15,12 +15,13 @@ struct SymbolOutcome: Sendable {
 
 enum RadarCandleScan {
     static func load(symbol: String, yahoo: YahooRadarSource, barStore: MarketBarStore,
-                     nowSeconds: Int64, settings: RadarScanPreferences,
-                     logNoSignal: Bool = false) async -> SymbolOutcome {
+                     settings: RadarScanPreferences,
+                     instrumentISIN: String? = nil, logNoSignal: Bool = false) async -> SymbolOutcome {
         do {
             let history = try await yahoo.minuteHistory(symbol: symbol, includeExtendedHours: true)
             let bars = history.bars
             try Task.checkCancellation()
+            let nowSeconds = Int64(Date().timeIntervalSince1970)
             let evaluationTime = RadarMarketDataPolicy.evaluationTime(symbol: symbol, now: nowSeconds)
             guard let last = bars.last, last.minuteEpochSeconds <= nowSeconds + 60,
                   last.minuteEpochSeconds >= evaluationTime - 600 else {
@@ -35,7 +36,8 @@ enum RadarCandleScan {
             let signal = YahooCandleSignalPipeline.detect(symbol: symbol, bars: bars,
                 nowEpochSeconds: nowSeconds, settings: settings, volumeValidated: true)
             var recordedSignal = false
-            if let signal {
+            if var signal {
+                signal.instrumentISIN = instrumentISIN
                 if let name = history.companyName {
                     await saveCompanyName(name, symbol: symbol, nowSeconds: nowSeconds)
                 }

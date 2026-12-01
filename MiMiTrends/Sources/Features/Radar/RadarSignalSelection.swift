@@ -11,23 +11,12 @@ enum RadarSignalSelection {
         _ confirmed: [ScanResult], watch: [ScanResult], limit: Int, instrumentISINs: [String: String] = [:]
     ) -> [ScanResult] {
         guard limit > 0 else { return [] }
-        func instrumentKey(_ signal: ScanResult) -> String {
-            instrumentISINs[signal.symbol].map { "isin:\($0)" } ?? "symbol:\(signal.symbol)"
-        }
-        let ordered = confirmed.sorted { left, right in
-            if left.signalEpochMillis != right.signalEpochMillis {
-                return left.signalEpochMillis > right.signalEpochMillis
-            }
-            let leftDelayed = left.dataStatus == YahooCandleSignalPipeline.delayedVolumeValidatedStatus
-            let rightDelayed = right.dataStatus == YahooCandleSignalPipeline.delayedVolumeValidatedStatus
-            if leftDelayed != rightDelayed { return !leftDelayed }
-            return left.symbol < right.symbol
-        }
-        var seen = Set<String>()
-        let unique = ordered.filter { seen.insert(instrumentKey($0)).inserted }
+        let identities = knownIdentities(in: confirmed, fallback: instrumentISINs)
+        let unique = newestPerInstrument(confirmed, identities: identities)
+        var seen = Set(unique.map { instrumentKey($0, identities: identities) })
         let german = unique.filter { MarketCandidateFilter.isGermanSymbol($0.symbol) }
         let reserve = Array((german.isEmpty ? watch.filter {
-            seen.insert(instrumentKey($0)).inserted
+            seen.insert(instrumentKey($0, identities: identities)).inserted
         } : german).prefix(min(5, limit)))
         let excluded = Set(reserve.map(\.symbol))
         let others = unique.filter { !excluded.contains($0.symbol) }
@@ -39,82 +28,86 @@ enum RadarSignalSelection {
         _ history: [ScanResult], since cutoff: Int64, limit: Int,
         preferences: RadarScanPreferences = RadarScanPreferences(),
         latestBars: [String: MinuteBar] = [:],
+        instrumentISINs: [String: String] = [:],
         nowMillis: Int64 = Int64(Date().timeIntervalSince1970 * 1_000)
     ) -> [ScanResult] {
-        var invalidatedAt: [String: Int64] = [:]
-        let qualified = history.compactMap { original -> ScanResult? in
-            var signal = original
-            guard signal.dataStatus != "QUOTE_NO_VOLUME",
-                  signal.dataStatus != "BOERSE_PRICE_NO_VOLUME",
-                  signal.dataStatus != "FINNHUB_LIVE",
-                  !signal.symbol.hasPrefix("LS:") else { return nil }
-            let source = signal.signalSource.lowercased()
-            guard source != "rapid rise", source != "sharp rebound" else { return nil }
-            let latest = latestBars[signal.symbol]
-            let latestAtMillis = latest.map { ($0.minuteEpochSeconds + 60) * 1_000 }
-            let hasFreshBar: Bool = {
-                guard let latest, latest.isValid, let latestAtMillis else { return false }
-                return latestAtMillis > signal.signalEpochMillis &&
-                    latestAtMillis <= nowMillis + 60_000 &&
-                    nowMillis - latestAtMillis <= 600_000
-            }()
-            // Do not present a saved breakout as current without a recent candle.
-            if source == "confirmed reversal", !hasFreshBar,
-               nowMillis - signal.signalEpochMillis > 600_000 { return nil }
-            if let latest, hasFreshBar, let latestAtMillis {
-                signal.currentPrice = latest.close
-                signal.currentPriceSource = "Yahoo candle"
-                signal.currentPriceAtMillis = latestAtMillis
-                if source == "rapid crash", latest.close >= signal.signalPrice {
-                    invalidatedAt[signal.symbol] = max(invalidatedAt[signal.symbol] ?? 0,
-                                                       signal.signalEpochMillis)
-                    return nil
-                }
-                if source == "confirmed reversal", latest.minuteEpochSeconds > signal.signalEpochMillis / 1_000,
-                   latest.close < signal.price {
-                    invalidatedAt[signal.symbol] = max(invalidatedAt[signal.symbol] ?? 0,
-                                                       signal.signalEpochMillis)
-                    return nil
-                }
-                if source == MultiHourRiseDetector.source.lowercased(),
-                   latest.close < signal.signalPrice + (signal.price - signal.signalPrice) * 0.5 {
-                    invalidatedAt[signal.symbol] = max(invalidatedAt[signal.symbol] ?? 0,
-                                                       signal.signalEpochMillis)
-                    return nil
-                }
-            }
-            let requiresLiveTrades = ["rapid crash", "confirmed reversal", "smooth rise",
-                                      MultiHourRiseDetector.source.lowercased()].contains(source)
-            let validatedYahoo = signal.dataStatus == YahooCandleSignalPipeline.volumeValidatedStatus ||
-                signal.dataStatus == YahooCandleSignalPipeline.delayedVolumeValidatedStatus
-            guard !signal.dataStatus.hasPrefix("YAHOO_CANDLES") || validatedYahoo else { return nil }
-            if validatedYahoo {
-                let minutes = Int(signal.signalWindowLabel.prefix { $0.isNumber }) ?? Int.max
-                guard minutes <= (source == MultiHourRiseDetector.source.lowercased() ? 360 : 30) else {
-                    return nil
-                }
-            }
-            if requiresLiveTrades && !validatedYahoo {
-                return nil
-            }
-            guard source == "rapid crash" else { return signal }
-            let minutes = Int(signal.signalWindowLabel.prefix { $0.isNumber }) ?? Int.max
-            let threshold = minutes <= preferences.crashWindowMinutes
-                ? preferences.crashPercent : preferences.sustainedCrashPercent
-            return abs(signal.windowChangePercent) >= threshold ? signal : nil
+        let qualified = history.filter {
+            $0.signalEpochMillis >= cutoff && qualifies($0, preferences: preferences)
         }
-        let fresh = qualified.filter {
-            $0.signalEpochMillis >= cutoff &&
-                $0.signalEpochMillis > (invalidatedAt[$0.symbol] ?? 0)
-        }
-        return latestPerSymbol(fresh, limit: limit)
+        let identities = knownIdentities(in: history, fallback: instrumentISINs)
+        // Retire earlier events even if the latest event has since lost confirmation.
+        return Array(newestPerInstrument(qualified, identities: identities).lazy.compactMap {
+            validated($0, latest: latestBars[$0.symbol], nowMillis: nowMillis)
+        }.prefix(max(0, limit)))
     }
 
-    static func latestPerSymbol(_ signals: [ScanResult], limit: Int) -> [ScanResult] {
+    private static func knownIdentities(in signals: [ScanResult], fallback: [String: String]) -> [String: String] {
+        let saved = signals.sorted { $0.signalEpochMillis > $1.signalEpochMillis }.compactMap { signal in
+            signal.instrumentISIN.map { (signal.symbol, $0) }
+        }
+        return Dictionary(saved, uniquingKeysWith: { newest, _ in newest })
+            .merging(fallback, uniquingKeysWith: { saved, _ in saved })
+    }
+
+    private static func instrumentKey(_ signal: ScanResult, identities: [String: String]) -> String {
+        (signal.instrumentISIN ?? identities[signal.symbol]).map { "isin:\($0)" } ?? "symbol:\(signal.symbol)"
+    }
+
+    private static func newestPerInstrument(_ signals: [ScanResult], identities: [String: String]) -> [ScanResult] {
+        let ordered = signals.sorted { left, right in
+            if left.signalEpochMillis != right.signalEpochMillis {
+                return left.signalEpochMillis > right.signalEpochMillis
+            }
+            let leftDelayed = left.dataStatus == YahooCandleSignalPipeline.delayedVolumeValidatedStatus
+            let rightDelayed = right.dataStatus == YahooCandleSignalPipeline.delayedVolumeValidatedStatus
+            if leftDelayed != rightDelayed { return !leftDelayed }
+            return left.symbol < right.symbol
+        }
         var seen = Set<String>()
-        return Array(signals.sorted { $0.signalEpochMillis > $1.signalEpochMillis }
-            .filter { seen.insert($0.symbol).inserted }
-            .prefix(max(0, limit)))
+        return ordered.filter { seen.insert(instrumentKey($0, identities: identities)).inserted }
+    }
+
+    private static func qualifies(_ signal: ScanResult, preferences: RadarScanPreferences) -> Bool {
+        guard !["QUOTE_NO_VOLUME", "BOERSE_PRICE_NO_VOLUME", "FINNHUB_LIVE"].contains(signal.dataStatus),
+              !signal.symbol.hasPrefix("LS:") else { return false }
+        let source = signal.signalSource.lowercased()
+        guard source != "rapid rise", source != "sharp rebound" else { return false }
+        let multiHourRise = MultiHourRiseDetector.source.lowercased()
+        let requiresVolume = ["rapid crash", "confirmed reversal", "smooth rise", multiHourRise].contains(source)
+        let validatedYahoo = signal.dataStatus == YahooCandleSignalPipeline.volumeValidatedStatus ||
+            signal.dataStatus == YahooCandleSignalPipeline.delayedVolumeValidatedStatus
+        guard validatedYahoo || !(requiresVolume || signal.dataStatus.hasPrefix("YAHOO_CANDLES")) else { return false }
+        let minutes = Int(signal.signalWindowLabel.prefix { $0.isNumber }) ?? Int.max
+        if validatedYahoo && minutes > (source == multiHourRise ? 360 : 30) { return false }
+        guard source == "rapid crash" else { return true }
+        let threshold = minutes <= preferences.crashWindowMinutes
+            ? preferences.crashPercent : preferences.sustainedCrashPercent
+        return abs(signal.windowChangePercent) >= threshold
+    }
+
+    private static func validated(_ original: ScanResult, latest: MinuteBar?, nowMillis: Int64) -> ScanResult? {
+        var signal = original
+        let source = signal.signalSource.lowercased()
+        let evaluationMillis = RadarMarketDataPolicy.evaluationTime(
+            symbol: signal.symbol, now: nowMillis / 1_000
+        ) * 1_000
+        let latestAtMillis = latest.map { ($0.minuteEpochSeconds + 60) * 1_000 }
+        guard let latest, latest.isValid, let latestAtMillis,
+              latestAtMillis > signal.signalEpochMillis,
+              latestAtMillis <= evaluationMillis + 60_000,
+              evaluationMillis - latestAtMillis <= 600_000 else {
+            return source == "confirmed reversal" && evaluationMillis - signal.signalEpochMillis > 600_000
+                ? nil : signal
+        }
+        if source == "rapid crash", latest.close >= signal.signalPrice { return nil }
+        if source == "confirmed reversal", latest.minuteEpochSeconds > signal.signalEpochMillis / 1_000,
+           latest.close < signal.price { return nil }
+        if source == MultiHourRiseDetector.source.lowercased(),
+           latest.close < signal.signalPrice + (signal.price - signal.signalPrice) * 0.5 { return nil }
+        signal.currentPrice = latest.close
+        signal.currentPriceSource = "Yahoo candle"
+        signal.currentPriceAtMillis = latestAtMillis
+        return signal
     }
 }
 

@@ -330,7 +330,6 @@ actor MarketRadarScanner {
         var recordedSignal = false
         if let cooldown = candleCooldownUntil, Date() >= cooldown { candleCooldownUntil = nil }
         if candleCooldownUntil == nil {
-            let nowSeconds = Int64(Date().timeIntervalSince1970)
             let settings = RadarScanPreferencesStore.load()
             for start in stride(from: 0, to: batch.count, by: 4) {
                 let chunk = Array(batch[start..<min(start + 4, batch.count)])
@@ -342,7 +341,8 @@ actor MarketRadarScanner {
                                 return SymbolOutcome(symbol: symbol, received: 0, failure: nil, skipped: true)
                             }
                             return await RadarCandleScan.load(symbol: symbol, yahoo: yahoo,
-                                barStore: candleStore, nowSeconds: nowSeconds, settings: settings,
+                                barStore: candleStore, settings: settings,
+                                instrumentISIN: cycle.instrumentISINs[symbol],
                                 logNoSignal: diagnosticsSymbols.contains(symbol))
                         }
                     }

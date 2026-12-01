@@ -12,6 +12,8 @@ struct RadarView: View {
     @State var recentSignals: [ScanResult] = []
     @State var germanWatchCandidates: [ScanResult] = []
     @State var verifiedEIXSymbols: Set<String> = []
+    @State private var historyInstrumentISINs: [String: String] = [:]
+    @State private var historyRefreshGeneration = 0
     @State private var hasLoadedHistory = false
     @State var companyMetadata: [String: RadarCompanyMetadata] = [:]
     @State var companyMetadataService = RadarCompanyMetadataService()
@@ -114,7 +116,7 @@ struct RadarView: View {
             },
             watch: germanWatchCandidates.filter { verifiedEIXSymbols.contains($0.symbol) },
             limit: min(max(maxResults, 5), 100),
-            instrumentISINs: marketCycle?.instrumentISINs ?? [:]
+            instrumentISINs: historyInstrumentISINs
         )
     }
 
@@ -196,40 +198,61 @@ struct RadarView: View {
     private var isHistoryLoading: Bool { !hasLoadedHistory }
 
     func refreshSignals(selectNewest: Bool = false) async {
-        defer { hasLoadedHistory = true }
+        historyRefreshGeneration += 1
+        let generation = historyRefreshGeneration
+        defer {
+            if generation == historyRefreshGeneration { hasLoadedHistory = true }
+        }
         do {
             let ageHours = min(max(maxAgeHours, 1), 72)
             let cutoff = Int64(Date().timeIntervalSince1970 * 1_000) - Int64(ageHours) * 3_600_000
             let preferences = RadarScanPreferencesStore.load()
+            let verifiedSymbols = verifiedEIXSymbols
+            let purchaseSymbols = marketCycle?.purchaseSymbols ?? []
             let germanSymbols = Set((marketCycle?.candidates ?? []).map(\.symbol).filter {
                 verifiedEIXSymbols.contains($0) && MarketCandidateFilter.isGermanSymbol($0)
             })
-            let (loaded, watch) = try await Task.detached(priority: .userInitiated) {
+            let knownISINs = (marketCycle?.instrumentISINs ?? [:])
+                .merging(historyInstrumentISINs, uniquingKeysWith: { current, _ in current })
+            let (loaded, watch, identities) = try await Task.detached(priority: .userInitiated) {
                 let store = try MarketSignalStore(url: MarketSignalStore.defaultURL())
                 let latest = try await store.loadRecent(limit: 500)
                 let german = try await store.loadRecentGerman(limit: 100, sinceEpochMillis: cutoff)
-                let history = latest + german
+                let history = (latest + german).filter {
+                    purchaseSymbols.contains($0.symbol) ||
+                        RadarSignalSelection.hasVerifiedOrigin($0, currentSymbols: verifiedSymbols)
+                }
+                var cachedISINs: [String: String] = [:]
+                if let directory = try? RadarCandidateStore.defaultDirectory() {
+                    cachedISINs = await RadarCandidateStore(directory: directory).cachedInstrumentISINs()
+                }
+                let identities = knownISINs.merging(cachedISINs, uniquingKeysWith: { current, _ in current })
+                let now = Date()
+                let nowSeconds = Int64(now.timeIntervalSince1970)
                 var latestBars: [String: MinuteBar] = [:]
                 if let barStore = try? MarketBarStore(url: MarketBarStore.defaultURL()) {
-                    for signal in history where signal.signalEpochMillis >= cutoff {
-                        if latestBars[signal.symbol] != nil { continue }
+                    let symbols = Set(history.filter { $0.signalEpochMillis >= cutoff }.map(\.symbol))
+                    for symbol in symbols {
+                        let evaluationTime = RadarMarketDataPolicy.evaluationTime(symbol: symbol, now: nowSeconds)
                         let bars = try? await barStore.loadRecentMinuteBars(
-                            symbol: signal.symbol,
-                            fromEpochSeconds: max(signal.signalEpochMillis / 1_000, Int64(Date().timeIntervalSince1970) - 600),
-                            throughEpochSeconds: Int64(Date().timeIntervalSince1970), limit: 1
+                            symbol: symbol, fromEpochSeconds: evaluationTime - 600,
+                            throughEpochSeconds: evaluationTime - 60, limit: 1
                         )
-                        latestBars[signal.symbol] = bars?.last
+                        latestBars[symbol] = bars?.last
                     }
                 }
                 let confirmed = RadarSignalSelection.displayHistory(
                     history, since: cutoff, limit: 600, preferences: preferences,
-                    latestBars: latestBars
+                    latestBars: latestBars, instrumentISINs: identities,
+                    nowMillis: Int64(now.timeIntervalSince1970 * 1_000)
                 )
                 let watch = confirmed.contains(where: { germanSymbols.contains($0.symbol) }) ? []
                     : await RadarGermanWatchCandidates.load(symbols: germanSymbols, now: Date(),
                                                               settings: preferences.validated)
-                return (confirmed, watch)
+                return (confirmed, watch, identities)
             }.value
+            guard generation == historyRefreshGeneration, !Task.isCancelled else { return }
+            historyInstrumentISINs = identities
             recentSignals = loaded
             germanWatchCandidates = watch
             let visible = visibleSignals
@@ -255,6 +278,7 @@ struct RadarView: View {
                 selectedSignal = visible.first { $0.symbol == requestedSymbol }
             }
         } catch {
+            guard generation == historyRefreshGeneration, !Task.isCancelled else { return }
             historyError = error.localizedDescription
             AppDiagnostics.shared.record(.error, "Radar", "history-failed", "error=\(String(describing: type(of: error)))")
         }

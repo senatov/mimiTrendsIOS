@@ -49,6 +49,7 @@ struct RadarSignalRow: View {
             }
             Button("Copy ticker", systemImage: "number") { copy(signal.symbol) }
             Button("Open Stock", systemImage: "chart.xyaxis.line", action: onSelect)
+            Text(eventTiming)
         }
     }
 
@@ -210,19 +211,30 @@ struct RadarSignalRow: View {
         return isSelected ? tableColor(.selectedRow) : tableColor(.signalRowFill)
     }
 
-    private var savedAt: Date {
+    private var eventDate: Date {
         Date(timeIntervalSince1970: TimeInterval(signal.signalEpochMillis) / 1_000)
     }
 
     private var ageText: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
-            let seconds = max(0, Int(context.date.timeIntervalSince(savedAt)))
-            Text(String(format: "%@%02d:%02d", MarketCandidateFilter.isGermanSymbol(signal.symbol) ? "(DELAYED) " : "", seconds / 60, seconds % 60))
+            let seconds = max(0, Int(context.date.timeIntervalSince(eventDate)))
+            Text(String(format: "%02d:%02d", seconds / 60, seconds % 60))
+                .accessibilityLabel("Event age")
+                .accessibilityValue("\(seconds / 60) minutes, \(seconds % 60) seconds")
+                .help(eventTiming)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .font(tableTypography.font(size: tableTypography.size * 0.86).monospacedDigit())
                 .foregroundStyle(tableColor(.signalMutedText))
         }
+    }
+
+    private var eventTiming: String {
+        let eventTime = eventDate.formatted(date: .abbreviated, time: .standard)
+        guard signal.scanEvaluatedAtMillis > signal.signalEpochMillis else { return "Event \(eventTime)" }
+        let evaluationDate = Date(timeIntervalSince1970: Double(signal.scanEvaluatedAtMillis) / 1_000)
+        let evaluationTime = evaluationDate.formatted(date: .abbreviated, time: .standard)
+        return "Event \(eventTime) · Evaluated \(evaluationTime)"
     }
 
     private var formattedPrice: RadarSignalPrice.Presentation {

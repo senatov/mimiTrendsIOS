@@ -51,6 +51,7 @@ extension RadarView {
                     enabledProviders: enabledProviders, retainedSymbols: retained)
                 guard !Task.isCancelled else { return }
                 verifiedEIXSymbols = await marketScanner.verifiedEIXSymbols()
+                let identitiesChanged = marketCycle?.instrumentISINs != discovered.instrumentISINs
                 if marketCycle == nil { marketCycle = discovered }
                 let scan = await marketScanner.scanCandles(discovered,
                     enabled: enabledProviders.contains(.yahoo), prioritySymbol: chartSymbol,
@@ -58,7 +59,7 @@ extension RadarView {
                 guard !Task.isCancelled else { return }
                 marketCycle = scan.cycle
                 clearUnverifiedSelection()
-                if scan.recordedSignal { await refreshSignals() }
+                if scan.recordedSignal || identitiesChanged { await refreshSignals() }
                 AppDiagnostics.shared.record(
                     .info, "Radar", "candidate-pool-ready",
                     "candidates=\(scan.cycle.candidates.count) checked=\(scan.cycle.progress.processed) usable=\(scan.cycle.progress.successful) tradingViewErrors=\(scan.cycle.tradingView.errors)"

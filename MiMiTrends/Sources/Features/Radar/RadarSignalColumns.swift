@@ -15,7 +15,7 @@ enum RadarSortColumn: String, CaseIterable {
         case .movement: "Move"
         case .window: "Window"
         case .price: "Price"
-        case .age: "Age"
+        case .age: "Event Age"
         }
     }
 

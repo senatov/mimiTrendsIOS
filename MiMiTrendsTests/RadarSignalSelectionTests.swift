@@ -44,6 +44,31 @@ final class RadarSignalSelectionTests: XCTestCase {
         XCTAssertEqual(withWatch.map(\.symbol), ["NBIS"])
     }
 
+    func testExpiredReversalDoesNotRestoreOlderDropAcrossListings() throws {
+        var rise = event("NBIS", source: "Confirmed reversal", at: 1_000_000, change: 0.93)
+        var drop = event("YDX.DE", source: "Rapid crash", at: 300_000, change: -1.26,
+                         dataStatus: YahooCandleSignalPipeline.delayedVolumeValidatedStatus)
+        rise.instrumentISIN = "NL0009805522"
+        drop.instrumentISIN = rise.instrumentISIN
+        let history = try JSONDecoder().decode([ScanResult].self, from: JSONEncoder().encode([drop, rise]))
+
+        let active = RadarSignalSelection.displayHistory(history, since: 0, limit: 10, nowMillis: 1_500_000)
+        XCTAssertEqual(active.map(\.symbol), ["NBIS"])
+
+        let expired = RadarSignalSelection.displayHistory(history, since: 0, limit: 10, nowMillis: 1_660_000)
+        XCTAssertTrue(expired.isEmpty)
+    }
+
+    func testDelayedCandleCanInvalidateRecoveredGermanDrop() {
+        let signal = event("YDX.DE", source: "Rapid crash", at: 3_600_000, change: -1.26,
+                           dataStatus: YahooCandleSignalPipeline.delayedVolumeValidatedStatus)
+        let recovered = MinuteBar(symbol: "YDX.DE", minuteEpochSeconds: 3_660,
+                                  open: 99, high: 102, low: 99, close: 101, volume: 1_000)
+        let shown = RadarSignalSelection.displayHistory([signal], since: 0, limit: 10,
+            latestBars: ["YDX.DE": recovered], nowMillis: 4_680_000)
+        XCTAssertTrue(shown.isEmpty)
+    }
+
     func testKeepsNewestEventForEachSymbol() {
         let signals = [
             event("AAPL", source: "Sustained rise", at: 60),
@@ -51,7 +76,7 @@ final class RadarSignalSelectionTests: XCTestCase {
             event("AAPL", source: "Rapid rise", at: 180)
         ]
 
-        let selected = RadarSignalSelection.latestPerSymbol(signals, limit: 2)
+        let selected = RadarSignalSelection.withGermanReserve(signals, watch: [], limit: 2)
 
         XCTAssertEqual(selected.map(\.symbol), ["AAPL", "MSFT"])
         XCTAssertEqual(selected.first?.signalSource, "Rapid rise")
