@@ -51,18 +51,25 @@ extension MarketRadarScanner {
             : sessions.us == .preMarket ? Self.loadPreMarket(source) : []
         async let de = sessions.german == .regular ? Self.loadDrops(source, market: .germany) : []
         let (usCandidates, germanCandidates) = await (us, de)
-        if sessions.us == .preMarket {
+        dropCandidates = Self.orderedDropCandidates(usCandidates, germanCandidates, usPhase: sessions.us)
+    }
+
+    static func orderedDropCandidates(
+        _ usCandidates: [TradingViewVolatilityCandidate],
+        _ germanCandidates: [TradingViewVolatilityCandidate],
+        usPhase: RadarTradingPhase
+    ) -> [RadarCompanyCandidate] {
+        if usPhase == .preMarket {
             // US candidates are ranked by turnover and German drops by percent.
             // Alternate the two lists so both markets reach the priority queue.
             let companies = (usCandidates + germanCandidates).map(\.company)
             let bySymbol = Dictionary(companies.map { ($0.symbol, $0) }, uniquingKeysWith: { first, _ in first })
             let order = Self.interleave(usCandidates.map(\.company.symbol), germanCandidates.map(\.company.symbol),
                                         limit: companies.count)
-            dropCandidates = order.compactMap { bySymbol[$0] }
-            return
+            return order.compactMap { bySymbol[$0] }
         }
         var seen = Set<String>()
-        dropCandidates = (usCandidates + germanCandidates).sorted {
+        return (usCandidates + germanCandidates).sorted {
             $0.score == $1.score ? $0.company.symbol < $1.company.symbol : $0.score > $1.score
         }.map(\.company).filter { seen.insert($0.symbol).inserted }
     }

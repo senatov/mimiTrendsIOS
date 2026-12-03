@@ -9,6 +9,36 @@ final class MarketRadarScannerTests: XCTestCase {
         )
     }
 
+    func testPreMarketAndXetraCandidatesReachTheSamePriorityBatch() throws {
+        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-03T13:00:00Z"))
+        let sessions = RadarTradingSessions(at: now)
+        XCTAssertEqual(sessions.us, .preMarket)
+        XCTAssertEqual(sessions.german, .regular)
+
+        let us = (0..<30).map { index in
+            TradingViewVolatilityCandidate(
+                company: RadarCompanyCandidate(symbol: "US\(index)", name: "US", isin: "US\(index)"),
+                score: Double(1_000_000 - index)
+            )
+        }
+        let german = (0..<6).map { index in
+            TradingViewVolatilityCandidate(
+                company: RadarCompanyCandidate(symbol: "DE\(index).DE", name: "DE", isin: "DE\(index)"),
+                score: Double(10 - index)
+            )
+        }
+        let ordered = MarketRadarScanner.orderedDropCandidates(us, german, usPhase: sessions.us)
+        let verifiedISINs = Set(ordered.compactMap(\.isin)).subtracting(["US0", "DE0"])
+        let eligible = MarketRadarScanner.eixCandidates(ordered, availableISINs: verifiedISINs)
+        let urgent = Array(eligible.map(\.symbol).prefix(RadarScanPool.maximumShortDrops))
+        let pool = RadarScanPool.withRetainedSymbols([], ranked: [], watchlist: [], drops: urgent)
+        let batch = MarketRadarScanner.candleBatch(pool, processed: [], prioritySymbol: nil,
+            urgentSymbols: urgent, lastScannedAt: [:], now: now)
+
+        XCTAssertEqual(Array(batch.prefix(8)),
+                       ["US1", "DE1.DE", "US2", "DE2.DE", "US3", "DE3.DE", "US4", "DE4.DE"])
+    }
+
     func testActiveCandidatesTakePriorityWithin255Slots() {
         let activeUS = ["INTC", "KO"] + (0..<94).map { "A\($0)" }
         let activeGerman = (0..<70).map { "G\($0).DE" }
