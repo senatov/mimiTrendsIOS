@@ -238,7 +238,11 @@ struct RadarView: View {
                             symbol: symbol, fromEpochSeconds: evaluationTime - 600,
                             throughEpochSeconds: evaluationTime - 60, limit: 10
                         )
-                        latestBars[symbol] = bars?.last(where: { $0.volumeStatus == .reported && $0.volume > 0 })
+                        let preMarket = !MarketCandidateFilter.isGermanSymbol(symbol) &&
+                            RadarTradingMarket.unitedStates.phase(at: now) == .preMarket
+                        latestBars[symbol] = bars?.last(where: {
+                            preMarket ? $0.isValid : $0.volumeStatus == .reported && $0.volume > 0
+                        })
                     }
                 }
                 let confirmed = RadarSignalSelection.displayHistory(

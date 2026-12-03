@@ -44,6 +44,7 @@ extension RadarView {
             do {
                 let enabledProviders = Set(MarketProvider.allCases.filter { MarketProviderAccess.isEnabled($0) })
                 let savedSignals = recentSignals.filter {
+                    $0.dataStatus == YahooCandleSignalPipeline.preMarketPriceStatus ||
                     $0.dataStatus == YahooCandleSignalPipeline.volumeValidatedStatus ||
                         $0.dataStatus == YahooCandleSignalPipeline.delayedVolumeValidatedStatus
                 }.map(\.symbol)

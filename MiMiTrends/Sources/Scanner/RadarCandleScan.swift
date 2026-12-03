@@ -29,7 +29,11 @@ enum RadarCandleScan {
                 return SymbolOutcome(symbol: symbol, received: bars.count, failure: nil, skipped: true)
             }
             let recent = bars.filter { $0.minuteEpochSeconds >= nowSeconds - MarketBarStore.retentionSeconds }
-            let usable = recent.filter { $0.isValid && $0.volumeStatus == .reported }.count >= 2
+            let preMarket = !MarketCandidateFilter.isGermanSymbol(symbol) &&
+                RadarTradingMarket.unitedStates.phase(at: Date()) == .preMarket
+            let usable = preMarket
+                ? bars.filter { $0.isValid && $0.minuteEpochSeconds >= nowSeconds - 300 }.count >= 3
+                : recent.filter { $0.isValid && $0.volumeStatus == .reported }.count >= 2
             for start in stride(from: 0, to: recent.count, by: 360) {
                 _ = try await barStore.upsertBatch(Array(recent[start..<min(start + 360, recent.count)]))
             }

@@ -28,6 +28,12 @@ struct RadarScannerDiagnostics: View {
             if let progress, progress.total > 0 {
                 Text("Candles \(progress.processed)/\(progress.total) · usable \(progress.successful) · skipped \(progress.skipped) · errors \(progress.errors)")
                     .font(.caption.monospacedDigit()).foregroundStyle(color(.sourceMutedText))
+                Text("Skipped: stale \(progress.noRecentBars) · insufficient data \(progress.noReportedVolume) · unsupported \(progress.unsupported)")
+                    .font(.caption.monospacedDigit()).foregroundStyle(color(.sourceMutedText))
+                if let updated = progress.lastUpdatedAt {
+                    Text("Last scan: \(updated.formatted(date: .omitted, time: .standard))")
+                        .font(.caption).foregroundStyle(color(.sourceMutedText))
+                }
             }
             VStack(alignment: .leading, spacing: 5) {
                 Text("Search candidates")
@@ -69,7 +75,7 @@ struct RadarScannerDiagnostics: View {
             } else {
                 candidateRows
             }
-            Text("Candle signals use fresh Yahoo minute bars with reported volume. German Yahoo candles are delayed.")
+            Text("US pre-market price signals have no volume confirmation. Other candle signals require reported volume. German Yahoo candles are delayed by about 15 minutes.")
                 .font(.caption2).foregroundStyle(color(.sourceMutedText))
         }
         .foregroundStyle(color(.sourceBodyText))

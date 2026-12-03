@@ -5,6 +5,23 @@ import XCTest
 final class YahooCandleSignalPipelineTests: XCTestCase {
     private let now: Int64 = 1_794_331_200 // 2026-11-10 17:20 UTC
 
+    func testPreMarketPriceMoveIsVisibleWithoutClaimingVolume() throws {
+        let now = Int64(ISO8601DateFormatter().date(from: "2026-11-16T13:00:00Z")!.timeIntervalSince1970)
+        let bars = (0..<6).map { index in
+            let price = 100.0 - Double(index) * 0.5
+            return MinuteBar(symbol: "AAPL", minuteEpochSeconds: now - 360 + Int64(index) * 60,
+                open: price, high: price, low: price, close: price, volume: 0, volumeStatus: .zero)
+        }
+        let signal = try XCTUnwrap(YahooCandleSignalPipeline.detect(symbol: "AAPL", bars: bars,
+            nowEpochSeconds: now, settings: RadarScanPreferences(), volumeValidated: true))
+        XCTAssertEqual(signal.dataStatus, YahooCandleSignalPipeline.preMarketPriceStatus)
+        XCTAssertEqual(signal.windowVolume, 0)
+        XCTAssertEqual(RadarSignalSelection.displayHistory([signal], since: 0, limit: 1,
+            nowMillis: now * 1_000).count, 1)
+        XCTAssertNil(YahooCandleSignalPipeline.detect(symbol: "AAPL", bars: Array(bars.dropLast(3)) + [bars.last!],
+            nowEpochSeconds: now, settings: RadarScanPreferences(), volumeValidated: true))
+    }
+
     func testChartCompanyNameReplacesTickerOnlyCandidateAndCache() {
         let name = YahooRadarSource.companyName(in: [
             "symbol": "CIFR", "longName": "Cipher Digital Inc.", "shortName": "CIFR"

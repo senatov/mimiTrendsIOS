@@ -3,6 +3,7 @@ import Foundation
 enum RadarSignalSelection {
     static func hasVerifiedOrigin(_ signal: ScanResult, currentSymbols: Set<String>) -> Bool {
         currentSymbols.contains(signal.symbol) ||
+            signal.dataStatus == YahooCandleSignalPipeline.preMarketPriceStatus ||
             signal.dataStatus == YahooCandleSignalPipeline.volumeValidatedStatus ||
             signal.dataStatus == YahooCandleSignalPipeline.delayedVolumeValidatedStatus
     }
@@ -76,6 +77,10 @@ enum RadarSignalSelection {
         let requiresVolume = ["rapid crash", "confirmed reversal", "smooth rise", multiHourRise].contains(source)
         let validatedYahoo = signal.dataStatus == YahooCandleSignalPipeline.volumeValidatedStatus ||
             signal.dataStatus == YahooCandleSignalPipeline.delayedVolumeValidatedStatus
+        if signal.dataStatus == YahooCandleSignalPipeline.preMarketPriceStatus {
+            return signal.signalSource == "Pre-market price move" &&
+                (Int(signal.signalWindowLabel.prefix { $0.isNumber }) ?? 0) <= 5
+        }
         guard validatedYahoo || !(requiresVolume || signal.dataStatus.hasPrefix("YAHOO_CANDLES")) else { return false }
         let minutes = Int(signal.signalWindowLabel.prefix { $0.isNumber }) ?? Int.max
         if validatedYahoo && minutes > (source == multiHourRise ? 360 : 30) { return false }
@@ -91,6 +96,9 @@ enum RadarSignalSelection {
         let evaluationMillis = RadarMarketDataPolicy.evaluationTime(
             symbol: signal.symbol, now: nowMillis / 1_000
         ) * 1_000
+        if signal.dataStatus == YahooCandleSignalPipeline.preMarketPriceStatus,
+           (RadarTradingMarket.unitedStates.phase(at: Date(timeIntervalSince1970: Double(nowMillis) / 1_000)) != .preMarket ||
+            evaluationMillis - signal.signalEpochMillis > 600_000) { return nil }
         let latestAtMillis = latest.map { ($0.minuteEpochSeconds + 60) * 1_000 }
         guard let latest, latest.isValid, let latestAtMillis,
               latestAtMillis > signal.signalEpochMillis,
@@ -100,6 +108,10 @@ enum RadarSignalSelection {
                 ? nil : signal
         }
         if source == "rapid crash", latest.close >= signal.signalPrice { return nil }
+        if signal.dataStatus == YahooCandleSignalPipeline.preMarketPriceStatus,
+           (signal.windowChangePercent < 0 ? latest.close >= signal.signalPrice : latest.close <= signal.signalPrice) {
+            return nil
+        }
         if source == "confirmed reversal", latest.minuteEpochSeconds > signal.signalEpochMillis / 1_000,
            latest.close < signal.price { return nil }
         if source == MultiHourRiseDetector.source.lowercased(),

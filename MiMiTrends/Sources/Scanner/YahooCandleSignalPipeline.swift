@@ -6,6 +6,7 @@ enum YahooCandleSignalPipeline {
     static let delayedStatus = "YAHOO_CANDLES_DELAYED"
     static let volumeValidatedStatus = "YAHOO_CANDLES_VOLUME_VALIDATED"
     static let delayedVolumeValidatedStatus = "YAHOO_CANDLES_DELAYED_VOLUME_VALIDATED"
+    static let preMarketPriceStatus = "YAHOO_PREMARKET_PRICE_NO_VOLUME"
 
     static func detect(symbol: String, bars: [MinuteBar], nowEpochSeconds: Int64,
                        settings: RadarScanPreferences, volumeValidated: Bool = false) -> ScanResult? {
@@ -26,6 +27,9 @@ enum YahooCandleSignalPipeline {
             $0.symbol == symbol && $0.isValid && $0.minuteEpochSeconds >= contextStart
                 && $0.minuteEpochSeconds + 60 <= evaluationTime
         }.sorted { $0.minuteEpochSeconds < $1.minuteEpochSeconds }
+        if !german && market.phase(at: evaluationDate) == .preMarket {
+            return preMarketMove(symbol: symbol, bars: completed, now: evaluationTime, settings: settings)
+        }
         let status = volumeValidated
             ? (german ? delayedVolumeValidatedStatus : volumeValidatedStatus)
             : (german ? delayedStatus : currentStatus)
@@ -71,6 +75,25 @@ enum YahooCandleSignalPipeline {
             ?? SmoothRiseDetector.detect(symbol: symbol, bars: completed,
                 nowEpochSeconds: evaluationTime, settings: settings.smoothRise,
                 dataStatus: status, observedAtEpochSeconds: nowEpochSeconds)
+    }
+
+    private static func preMarketMove(symbol: String, bars: [MinuteBar], now: Int64,
+                                      settings: RadarScanPreferences) -> ScanResult? {
+        guard let last = bars.last, last.minuteEpochSeconds >= now - 180,
+              last.close >= settings.minimumPrice else { return nil }
+        let window = bars.filter { $0.minuteEpochSeconds >= last.minuteEpochSeconds - 300 }
+        guard window.count >= 4,
+              !zip(window, window.dropFirst()).contains(where: {
+                  $1.minuteEpochSeconds - $0.minuteEpochSeconds > 120
+              }), let first = window.first, last.minuteEpochSeconds - first.minuteEpochSeconds >= 180 else {
+            return nil
+        }
+        let change = (last.close / first.close - 1) * 100
+        let threshold = change < 0 ? settings.crashPercent : settings.risePercent
+        guard abs(change) >= threshold else { return nil }
+        return MarketSignalFactory.make(symbol: symbol, bars: window, start: first, end: last,
+            eventBarCount: window.count, changePercent: change, source: "Pre-market price move",
+            displayPrice: last.close, nowEpochSeconds: now, dataStatus: preMarketPriceStatus)
     }
 
     private static func hasValidatedVolume(_ bars: [MinuteBar], regularStart: Int64,
