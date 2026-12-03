@@ -47,12 +47,28 @@ extension MarketRadarScanner {
     func refreshDrops(_ sessions: RadarTradingSessions) async {
         let source = TradingViewVolatilitySource()
         nextDropRefreshAt = Date().addingTimeInterval(60)
-        async let us = sessions.us == .regular ? Self.loadDrops(source, market: .unitedStates) : []
+        async let us = sessions.us == .regular ? Self.loadDrops(source, market: .unitedStates)
+            : sessions.us == .preMarket ? Self.loadPreMarket(source) : []
         async let de = sessions.german == .regular ? Self.loadDrops(source, market: .germany) : []
         var seen = Set<String>()
         dropCandidates = await (us + de).sorted {
             $0.score == $1.score ? $0.company.symbol < $1.company.symbol : $0.score > $1.score
         }.map(\.company).filter { seen.insert($0.symbol).inserted }
+    }
+
+    private static func loadPreMarket(_ source: TradingViewVolatilitySource) async -> [TradingViewVolatilityCandidate] {
+        do {
+            let candidates = try await source.loadPreMarket()
+            AppDiagnostics.shared.record(.info, "TradingView", "premarket-candidates-loaded",
+                                         "selected=\(candidates.count)")
+            return candidates
+        } catch {
+            if !Task.isCancelled {
+                AppDiagnostics.shared.record(.warning, "TradingView", "premarket-candidate-refresh-failed",
+                                             "error=\(String(describing: error))")
+            }
+            return []
+        }
     }
 
     private static func loadDrops(_ source: TradingViewVolatilitySource,

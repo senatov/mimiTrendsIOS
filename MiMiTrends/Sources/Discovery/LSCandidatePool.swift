@@ -6,6 +6,7 @@ struct LSCandidateStatus: Sendable {
     let lastAttemptSucceeded: Bool
     let requestCount: Int
     let errorCount: Int
+    let quoteMoves: [ScanResult]
 
     func freshCount(atMillis now: Int64) -> Int {
         quotes.filter { now - $0.observedAtMillis >= -30 && now - $0.observedAtMillis <= 600_000 }.count
@@ -21,6 +22,7 @@ actor LSCandidatePool {
     private var nextAttemptAtMillis: Int64 = 0
     private var requestCount = 0
     private var errorCount = 0
+    private var quoteMoves: [ScanResult] = []
 
     init(source: LangSchwarzQuoteSource = LangSchwarzQuoteSource()) {
         self.source = source
@@ -28,6 +30,7 @@ actor LSCandidatePool {
 
     func stop() -> LSCandidateStatus {
         lastAttemptSucceeded = false
+        quoteMoves = []
         nextAttemptAtMillis = 0
         return status()
     }
@@ -51,6 +54,13 @@ actor LSCandidatePool {
             }
             _ = try await store.record(changed.map(MarketQuoteRecord.init), nowMillis: storageTime)
             for quote in changed { lastStoredQuotes[quote.identifier] = quote }
+            let eurIDs = Set(loaded.filter { $0.sourceCurrency == "EUR" }.map(\.identifier))
+            let observations = try await store.loadLS(sinceMillis: storageTime - 30 * 60_000)
+            let grouped = Dictionary(grouping: observations.filter { eurIDs.contains($0.instrumentID) }, by: \.instrumentID)
+            let settings = RadarScanPreferencesStore.load()
+            quoteMoves = grouped.values.compactMap {
+                LSQuoteMoveDetector.detect($0, nowMillis: storageTime, settings: settings)
+            }.sorted { abs($0.windowChangePercent) > abs($1.windowChangePercent) }
             AppDiagnostics.shared.record(.info, "LangSchwarz", "quote-history-updated",
                                          "quotes=\(loaded.count) storedSamples=\(changed.count) candleSignals=false")
             quotes = loaded
@@ -62,6 +72,7 @@ actor LSCandidatePool {
         } catch LangSchwarzQuoteError.noFreshQuotes {
             if Task.isCancelled { return status() }
             lastAttemptSucceeded = false
+            quoteMoves = []
             let nowDate = Date()
             let quoteSessionOpen = LangSchwarzMarketSession.isQuoteVenueOpen(at: nowDate)
             let retryMillis: Int64 = quoteSessionOpen ? 60_000 : 300_000
@@ -71,6 +82,7 @@ actor LSCandidatePool {
         } catch {
             if Task.isCancelled || error is CancellationError { return status() }
             lastAttemptSucceeded = false
+            quoteMoves = []
             errorCount += 1
             nextAttemptAtMillis = now + 5 * 60_000
             AppDiagnostics.shared.record(.warning, "LangSchwarz", "refresh-failed",
@@ -82,6 +94,6 @@ actor LSCandidatePool {
     private func status() -> LSCandidateStatus {
         LSCandidateStatus(quotes: quotes, lastSuccessAtMillis: lastSuccessAtMillis,
                           lastAttemptSucceeded: lastAttemptSucceeded,
-                          requestCount: requestCount, errorCount: errorCount)
+                          requestCount: requestCount, errorCount: errorCount, quoteMoves: quoteMoves)
     }
 }

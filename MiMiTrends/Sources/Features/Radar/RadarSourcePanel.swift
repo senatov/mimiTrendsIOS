@@ -62,6 +62,20 @@ struct RadarSourcePanel: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             Divider()
             RadarSourceTable(sources: telemetrySources)
+            if let status = lsStatus, !status.quoteMoves.isEmpty {
+                Divider()
+                Text("L&S quote movements · no trade volume")
+                    .font(.caption.weight(.semibold))
+                ForEach(Array(status.quoteMoves.prefix(5)), id: \.symbol) { move in
+                    let id = String(move.symbol.dropFirst(3))
+                    let name = status.quotes.first(where: { $0.identifier == id })?.name ?? id
+                    let observed = Date(timeIntervalSince1970: Double(move.signalEpochMillis) / 1_000)
+                    Text("\(name) · \(move.windowChangePercent, specifier: "%+.2f")% · \(move.signalWindowLabel) · \(observed.formatted(date: .omitted, time: .standard))")
+                        .font(.caption.monospacedDigit())
+                }
+                Text("Bid/ask quotes from L&S, not Xetra trades. Times and availability depend on the source.")
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .foregroundStyle(tableColor(.sourceBodyText))

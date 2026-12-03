@@ -2,6 +2,17 @@ import XCTest
 @testable import MiMiTrends
 
 final class TradingViewVolatilitySourceTests: XCTestCase {
+    func testPreMarketRankingUsesPremarketPriceAndVolume() throws {
+        let data = Data(#"""
+        {"data":[
+          {"s":"NASDAQ:FAST","d":["FAST","Fast Inc.","NASDAQ",20,300000,null,500000000,null,"US0000000001"]},
+          {"s":"NYSE:THIN","d":["THIN","Thin Corp.","NYSE",30,100,null,600000000,null,"US0000000002"]}
+        ]}
+        """#.utf8)
+        let result = try TradingViewVolatilitySource.parseScanJSON(data, market: .unitedStates, ranking: .preMarket)
+        XCTAssertEqual(result.map(\.company.symbol), ["FAST"])
+        XCTAssertEqual(result.first?.score, 6_000_000)
+    }
     func testShortDropsPreserveSuccessfulWindowAndExchanges() async throws {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [PartialTradingViewURLProtocol.self]
