@@ -39,6 +39,27 @@ final class MarketRadarScannerTests: XCTestCase {
                        ["US1", "DE1.DE", "US2", "DE2.DE", "US3", "DE3.DE", "US4", "DE4.DE"])
     }
 
+    func testDropSnapshotBridgesFailuresWithinTheSameSession() {
+        let start = Date(timeIntervalSince1970: 10_000)
+        let loaded = start.addingTimeInterval(300)
+        let candidate = TradingViewVolatilityCandidate(
+            company: RadarCompanyCandidate(symbol: "AAPL", name: "Apple"), score: 100
+        )
+        var snapshot = RadarDropSnapshot()
+
+        XCTAssertEqual(snapshot.update([candidate], sessionStart: start, now: loaded).count, 1)
+        XCTAssertEqual(snapshot.update(nil, sessionStart: start, now: loaded + 60).count, 1)
+        XCTAssertEqual(snapshot.update(nil, sessionStart: start, now: loaded + 179).count, 1)
+        XCTAssertTrue(snapshot.update(nil, sessionStart: start, now: loaded + 180).isEmpty)
+
+        _ = snapshot.update([candidate], sessionStart: start, now: loaded)
+        XCTAssertTrue(snapshot.update(nil, sessionStart: start + 360, now: loaded + 60).isEmpty)
+
+        _ = snapshot.update([candidate], sessionStart: start, now: loaded)
+        XCTAssertTrue(snapshot.update([], sessionStart: start, now: loaded + 60).isEmpty)
+        XCTAssertTrue(snapshot.update(nil, sessionStart: start, now: loaded + 120).isEmpty)
+    }
+
     func testActiveCandidatesTakePriorityWithin255Slots() {
         let activeUS = ["INTC", "KO"] + (0..<94).map { "A\($0)" }
         let activeGerman = (0..<70).map { "G\($0).DE" }

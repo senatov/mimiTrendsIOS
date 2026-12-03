@@ -46,11 +46,18 @@ extension MarketRadarScanner {
 
     func refreshDrops(_ sessions: RadarTradingSessions) async {
         let source = TradingViewVolatilitySource()
-        nextDropRefreshAt = Date().addingTimeInterval(60)
+        let startedAt = Date()
+        nextDropRefreshAt = startedAt.addingTimeInterval(60)
         async let us = sessions.us == .regular ? Self.loadDrops(source, market: .unitedStates)
             : sessions.us == .preMarket ? Self.loadPreMarket(source) : []
         async let de = sessions.german == .regular ? Self.loadDrops(source, market: .germany) : []
-        let (usCandidates, germanCandidates) = await (us, de)
+        let (usResult, germanResult) = await (us, de)
+        guard !Task.isCancelled else { return }
+        let now = Date()
+        let usCandidates = usDropSnapshot.update(usResult,
+            sessionStart: RadarTradingMarket.unitedStates.sessionStart(at: startedAt), now: now)
+        let germanCandidates = germanDropSnapshot.update(germanResult,
+            sessionStart: RadarTradingMarket.germany.sessionStart(at: startedAt), now: now)
         dropCandidates = Self.orderedDropCandidates(usCandidates, germanCandidates, usPhase: sessions.us)
     }
 
@@ -74,7 +81,7 @@ extension MarketRadarScanner {
         }.map(\.company).filter { seen.insert($0.symbol).inserted }
     }
 
-    private static func loadPreMarket(_ source: TradingViewVolatilitySource) async -> [TradingViewVolatilityCandidate] {
+    private static func loadPreMarket(_ source: TradingViewVolatilitySource) async -> [TradingViewVolatilityCandidate]? {
         do {
             let candidates = try await source.loadPreMarket()
             AppDiagnostics.shared.record(.info, "TradingView", "premarket-candidates-loaded",
@@ -85,12 +92,12 @@ extension MarketRadarScanner {
                 AppDiagnostics.shared.record(.warning, "TradingView", "premarket-candidate-refresh-failed",
                                              "error=\(String(describing: error))")
             }
-            return []
+            return nil
         }
     }
 
     private static func loadDrops(_ source: TradingViewVolatilitySource,
-                                  market: TradingViewVolatilitySource.Market) async -> [TradingViewVolatilityCandidate] {
+                                  market: TradingViewVolatilitySource.Market) async -> [TradingViewVolatilityCandidate]? {
         do {
             let candidates = try await source.loadShortDrops(market)
             AppDiagnostics.shared.record(.info, "TradingView", "short-drop-candidates-loaded",
@@ -101,7 +108,7 @@ extension MarketRadarScanner {
                 AppDiagnostics.shared.record(.warning, "TradingView", "short-drop-refresh-failed",
                     "market=\(market) error=\(String(describing: error))")
             }
-            return []
+            return nil
         }
     }
 
@@ -150,6 +157,25 @@ extension MarketRadarScanner {
     }
 }
 
+
+struct RadarDropSnapshot {
+    private var candidates: [TradingViewVolatilityCandidate] = []
+    private var sessionStart: Date?
+    private var loadedAt: Date?
+
+    mutating func update(_ result: [TradingViewVolatilityCandidate]?,
+                         sessionStart: Date?, now: Date) -> [TradingViewVolatilityCandidate] {
+        if let result {
+            candidates = result
+            self.sessionStart = sessionStart
+            loadedAt = now
+        } else if sessionStart != self.sessionStart
+            || loadedAt.map({ now.timeIntervalSince($0) >= 180 }) != false {
+            self = RadarDropSnapshot()
+        }
+        return candidates
+    }
+}
 
 struct RadarQueueTiming {
     private var members = Set<String>()

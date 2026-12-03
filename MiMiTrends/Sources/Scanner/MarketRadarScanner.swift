@@ -14,6 +14,8 @@ actor MarketRadarScanner {
     var watchlistStore: WatchlistStore?
     var dropCandidates: [RadarCompanyCandidate] = []
     var nextDropRefreshAt = Date.distantPast
+    var usDropSnapshot = RadarDropSnapshot()
+    var germanDropSnapshot = RadarDropSnapshot()
     var reportedPriority: [String: String] = [:]
     private var eixISINs: Set<String> = []
     private var nextEIXRefreshAt: Date = .distantPast
@@ -70,6 +72,8 @@ actor MarketRadarScanner {
             endpointSignature = urls
             nextDiscoveryAt = .distantPast
             nextDropRefreshAt = .distantPast
+            usDropSnapshot = RadarDropSnapshot()
+            germanDropSnapshot = RadarDropSnapshot()
         }
         if enabledProviders.contains(.tradingView),
            Date() >= nextDiscoveryAt || sessions != previousSessions {
