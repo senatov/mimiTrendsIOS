@@ -20,13 +20,13 @@ struct RadarInstrumentChart: View {
     @State private var showingSignalFocus = true
     @AppStorage("chart.range.v1") private var rangeRaw = RadarChartRange.oneDay.rawValue
 
-    #if os(macOS) && DEBUG
+    #if os(macOS) && (DEBUG || DEVELOPER_ID_DMG)
     @AppStorage(ScalableCLI.enabledKey) private var scalableEnabled = false
     #endif
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            #if os(macOS) && DEBUG
+            #if os(macOS) && (DEBUG || DEVELOPER_ID_DMG)
             if scalableEnabled, let signal, let isin = signal.instrumentISIN ?? candidateISIN {
                 RadarScalableQuote(isin: isin, signal: signal, rates: currencyRates).id(isin)
             }

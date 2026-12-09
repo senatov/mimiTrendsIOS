@@ -94,15 +94,15 @@ mkdir -p "${release_dir}"
 xcodebuild -quiet \
     -project "${PROJECT_FILE}" -scheme "${SCHEME}" -configuration Release \
     -destination 'generic/platform=macOS' -derivedDataPath "${DERIVED_DATA}" \
-    CODE_SIGNING_ALLOWED=NO CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO build
+    CODE_SIGNING_ALLOWED=NO CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
+    "SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEVELOPER_ID_DMG" build
 app_path="${DERIVED_DATA}/Build/Products/Release/${APP_NAME}.app"
 actual_version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "${app_path}/Contents/Info.plist")"
 if [[ "${actual_version}" != "${next}" ]]; then
     echo "Built app version ${actual_version} does not match ${next}." >&2
     exit 1
 fi
-codesign --force --sign "${signing_identity}" --options runtime --timestamp \
-    --entitlements "${PROJECT_DIR}/MiMiTrends/Configuration/MacAppStore.entitlements" "${app_path}"
+codesign --force --sign "${signing_identity}" --options runtime --timestamp "${app_path}"
 codesign --verify --deep --strict --verbose=2 "${app_path}"
 signed_team="$(codesign -dv --verbose=4 "${app_path}" 2>&1 | /usr/bin/sed -n 's/^TeamIdentifier=//p')"
 if [[ "${signed_team}" != "${team_id}" ]]; then

@@ -38,10 +38,7 @@ actor MarketBarStore {
     }
 
     static func defaultURL() throws -> URL {
-        try FileManager.default.url(
-            for: .applicationSupportDirectory, in: .userDomainMask,
-            appropriateFor: nil, create: true
-        ).appendingPathComponent("mimitrends-native.db")
+        try AppDataDirectory.applicationSupport().appendingPathComponent("mimitrends-native.db")
     }
 
     func upsert(_ bar: MinuteBar) throws -> Bool {

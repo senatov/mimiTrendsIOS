@@ -45,7 +45,7 @@ struct ProviderSettingsPanel: View {
                                   endpoints: [.langSchwarzGermany, .langSchwarzStoxx, .langSchwarzEurope])
                 }
             }
-            #if os(macOS) && DEBUG
+            #if os(macOS) && (DEBUG || DEVELOPER_ID_DMG)
             ScalableCLISettings()
             #endif
             if let savingMessage {

@@ -12,6 +12,7 @@
 		0651BEACDCB7E2DCC0C81469 /* TradeImportReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53CC4B594079D6BAB938D718 /* TradeImportReportView.swift */; };
 		0706EAE57E05472207D993D4 /* RecentCoverageClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29149A54292DF51AF4B0242E /* RecentCoverageClientTests.swift */; };
 		07672723835730B00E657F7A /* DiscoveryRankingBatchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05D8C3C64AA6EC99640F853B /* DiscoveryRankingBatchTests.swift */; };
+		08FB0B7BB570FEDBD12669A1 /* MacReleaseDataMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE58C108C00A3BB0818323B4 /* MacReleaseDataMigration.swift */; };
 		09027AFD633FD905C126AB08 /* RadarChartCurrency.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64D52D4FFA5D71A9D4D9A856 /* RadarChartCurrency.swift */; };
 		09ED454F78192A213B35FB91 /* RadarCompanyMark.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5EA06841BB186EA38DA5256 /* RadarCompanyMark.swift */; };
 		0C32A626056CACCB0E94DBB5 /* RadarPriorityDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36740A4581BE0400D38345FA /* RadarPriorityDiscovery.swift */; };
@@ -71,6 +72,7 @@
 		54F18505A768F6163DAE28BA /* RadarCandidateStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F614C6866A30975565318C0D /* RadarCandidateStoreTests.swift */; };
 		54FCCC9F3B518FB14B5151DE /* YahooCandleSignalPipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = A74285180070AF995CB5FEE3 /* YahooCandleSignalPipeline.swift */; };
 		5556BEF27F928909A12797F5 /* ControlAppearanceSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C36A099FF21160485E1E3753 /* ControlAppearanceSettingsView.swift */; };
+		578C4270F7C7570E25DDC065 /* AppDataDirectory.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3C4DD92E26DC3BC1C9FB645 /* AppDataDirectory.swift */; };
 		57A571C0E8463F1C5450D3D9 /* RadarCoverageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 916C77192FB721C92825AF27 /* RadarCoverageView.swift */; };
 		5A0171F5A350156537C276E2 /* WallstreetOnlineQuoteSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0D5D50A3021AA14990B75EF /* WallstreetOnlineQuoteSource.swift */; };
 		5B6E8B3E20079967916CBAD4 /* YahooRankingPageSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6969C8C47E648270EC4C13C1 /* YahooRankingPageSource.swift */; };
@@ -143,6 +145,7 @@
 		BAB88DECC011C2542A89E2F4 /* EIXInstrumentSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8885834FFF54129444423C7 /* EIXInstrumentSource.swift */; };
 		BC856CF072894AEE7AFAD544 /* DisplayCurrencyServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3B4E8BB96F3C24749F2B955 /* DisplayCurrencyServiceTests.swift */; };
 		BED09ECD6A1CDA6A842DF997 /* MarketPageQuoteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB10998EE6A4521A12B6D6FA /* MarketPageQuoteTests.swift */; };
+		BF9EB8D33A28DB35136E0591 /* MacReleaseStartupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1932F5C704393F78FF985097 /* MacReleaseStartupView.swift */; };
 		BFCAD7418B5EAF9A668F6315 /* LSQuoteCursorOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0593535ADC56D51110FC38C7 /* LSQuoteCursorOverlay.swift */; };
 		C02CCA55CA6466C3CEEC0CE3 /* DiscoveryRankingPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5A77B0ED8931A451EB4AA09 /* DiscoveryRankingPage.swift */; };
 		C21BD48FA3A9BD875D3D0368 /* HeaderResourceBadges.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A9D629ECCB3C023D89194F6 /* HeaderResourceBadges.swift */; };
@@ -220,6 +223,7 @@
 		14AC5179E3180B2FD43113A1 /* MarketRadarScannerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketRadarScannerTests.swift; sourceTree = "<group>"; };
 		1514A7D5BFA91403853DE7E1 /* RadarChartTradeCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarChartTradeCard.swift; sourceTree = "<group>"; };
 		17BA9EF663371153E075CCA3 /* MarketBarStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketBarStore.swift; sourceTree = "<group>"; };
+		1932F5C704393F78FF985097 /* MacReleaseStartupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacReleaseStartupView.swift; sourceTree = "<group>"; };
 		1A9D629ECCB3C023D89194F6 /* HeaderResourceBadges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeaderResourceBadges.swift; sourceTree = "<group>"; };
 		1AB1C9B19F9396B5ADD18797 /* DiscoverySnapshotStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoverySnapshotStore.swift; sourceTree = "<group>"; };
 		1B1C89214D498ABDB95C8460 /* RadarChartTimeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarChartTimeline.swift; sourceTree = "<group>"; };
@@ -347,6 +351,7 @@
 		C8297E436B9CE9006BD4AFA1 /* RadarSignalColumns.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarSignalColumns.swift; sourceTree = "<group>"; };
 		C843429B89E6E4F3610BF61D /* mimiTrends-iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "mimiTrends-iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		CA861D47A0E6F330BDC42DBC /* MarketQuoteStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketQuoteStore.swift; sourceTree = "<group>"; };
+		CE58C108C00A3BB0818323B4 /* MacReleaseDataMigration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacReleaseDataMigration.swift; sourceTree = "<group>"; };
 		CF85703A12A975B5AFDD4926 /* RadarInstrumentChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarInstrumentChart.swift; sourceTree = "<group>"; };
 		D1FFD47FA74106D96F174422 /* TradingViewVolatilitySource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TradingViewVolatilitySource.swift; sourceTree = "<group>"; };
 		D3D31FE314AC179B0F18CF11 /* RadarBaselineSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarBaselineSource.swift; sourceTree = "<group>"; };
@@ -365,6 +370,7 @@
 		E299093ABF5E3C6E0913488F /* TraderFoxRadarSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TraderFoxRadarSource.swift; sourceTree = "<group>"; };
 		E2F4937B6B24F966C3B88898 /* TrendsPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrendsPanel.swift; sourceTree = "<group>"; };
 		E3B4E8BB96F3C24749F2B955 /* DisplayCurrencyServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayCurrencyServiceTests.swift; sourceTree = "<group>"; };
+		E3C4DD92E26DC3BC1C9FB645 /* AppDataDirectory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDataDirectory.swift; sourceTree = "<group>"; };
 		E6BDE36F9F20F202E1B15AAC /* RadarSignalPrice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarSignalPrice.swift; sourceTree = "<group>"; };
 		E8DFAE553CB077C256B394FF /* ProviderIssueSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderIssueSheet.swift; sourceTree = "<group>"; };
 		E9C56FC4FCD92253926B11F1 /* RadarSourcePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarSourcePanel.swift; sourceTree = "<group>"; };
@@ -496,6 +502,7 @@
 				A06B6AB0F726BA83574BB6C3 /* HeaderBuildBadge.swift */,
 				1A9D629ECCB3C023D89194F6 /* HeaderResourceBadges.swift */,
 				37E278BAC8BF8FC5AAC3E0D9 /* LocalAccountInstanceGuard.swift */,
+				1932F5C704393F78FF985097 /* MacReleaseStartupView.swift */,
 				F6C749680DE8767BA8EF22DE /* MiMiTrendsApp.swift */,
 				D7671DCF33CA2B36A1FFA0C9 /* ProcessResourceSampler.swift */,
 			);
@@ -617,7 +624,9 @@
 		C426EA777FF0597C7937DE4B /* Storage */ = {
 			isa = PBXGroup;
 			children = (
+				E3C4DD92E26DC3BC1C9FB645 /* AppDataDirectory.swift */,
 				7D1CF3E2B688E1021D7BB466 /* BrokerTransactionStore.swift */,
+				CE58C108C00A3BB0818323B4 /* MacReleaseDataMigration.swift */,
 				17BA9EF663371153E075CCA3 /* MarketBarStore.swift */,
 				CA861D47A0E6F330BDC42DBC /* MarketQuoteStore.swift */,
 				BBF387A2BA9D47DD94D78888 /* MarketSignalStore.swift */,
@@ -877,6 +886,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				578C4270F7C7570E25DDC065 /* AppDataDirectory.swift in Sources */,
 				84A1B5190501BEC7A1524C7C /* AppDiagnostics.swift in Sources */,
 				E55CD1974C966F6CEC9BB616 /* AppIdentity.swift in Sources */,
 				52ECF4E400CFE650649AD8BB /* AppearanceSettingsView.swift in Sources */,
@@ -908,6 +918,8 @@
 				ECC9407F1DD5D898F5ED9A04 /* LSQuoteMoveDetector.swift in Sources */,
 				C63CC2365CBED179E978C94F /* LangSchwarzQuoteSource.swift in Sources */,
 				764CDDB1345634F29FE0470D /* LocalAccountInstanceGuard.swift in Sources */,
+				08FB0B7BB570FEDBD12669A1 /* MacReleaseDataMigration.swift in Sources */,
+				BF9EB8D33A28DB35136E0591 /* MacReleaseStartupView.swift in Sources */,
 				6A580E7214EACB7224EF26EB /* MarketBarStore.swift in Sources */,
 				ADBA82D1F46C0765B5A7586E /* MarketCandidateFilter.swift in Sources */,
 				18668F60B68C474955325389 /* MarketPageQuote.swift in Sources */,

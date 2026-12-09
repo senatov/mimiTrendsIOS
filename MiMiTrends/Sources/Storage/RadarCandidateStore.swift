@@ -22,8 +22,7 @@ actor RadarCandidateStore {
     }
 
     static func defaultDirectory() throws -> URL {
-        try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
-                                    appropriateFor: nil, create: true)
+        try AppDataDirectory.applicationSupport()
             .appendingPathComponent("mimitrends-radar-candidates", isDirectory: true)
     }
 

@@ -31,10 +31,7 @@ actor BrokerTransactionStore {
     isolated deinit { sqlite3_close(database) }
 
     static func defaultURL() throws -> URL {
-        try FileManager.default.url(
-            for: .applicationSupportDirectory, in: .userDomainMask,
-            appropriateFor: nil, create: true
-        ).appendingPathComponent("mimitrends-broker-trades.db")
+        try AppDataDirectory.applicationSupport().appendingPathComponent("mimitrends-broker-trades.db")
     }
 
     func importTransactions(_ transactions: [BrokerTransaction]) throws -> BrokerImportWriteResult {

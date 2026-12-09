@@ -22,7 +22,9 @@ struct MiMiTrendsApp: App {
 
     var body: some Scene {
         WindowGroup(AppIdentity.windowTitle) {
-            #if DEBUG
+            #if os(macOS) && DEVELOPER_ID_DMG
+            MacReleaseStartupView()
+            #elseif DEBUG
             if ProcessInfo.processInfo.arguments.contains("--chart-diagnostics") {
                 RadarChartDiagnosticView()
             } else {

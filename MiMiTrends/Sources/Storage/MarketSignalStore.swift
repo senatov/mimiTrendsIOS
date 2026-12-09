@@ -32,10 +32,7 @@ actor MarketSignalStore {
     }
 
     static func defaultURL() throws -> URL {
-        try FileManager.default.url(
-            for: .applicationSupportDirectory, in: .userDomainMask,
-            appropriateFor: nil, create: true
-        ).appendingPathComponent("mimitrends-signals.db")
+        try AppDataDirectory.applicationSupport().appendingPathComponent("mimitrends-signals.db")
     }
 
     func record(_ signal: ScanResult) throws -> Bool {

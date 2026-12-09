@@ -1,4 +1,4 @@
-#if os(macOS) && DEBUG
+#if os(macOS) && (DEBUG || DEVELOPER_ID_DMG)
 import SwiftUI
 
 struct ScalableCLISettings: View {

@@ -11,10 +11,7 @@ actor DiscoverySnapshotStore {
         guard sourceID.range(of: "^[A-Za-z0-9_-]{1,64}$", options: .regularExpression) != nil else {
             throw DiscoveryDataError.invalidSnapshot
         }
-        return try FileManager.default.url(
-            for: .applicationSupportDirectory, in: .userDomainMask,
-            appropriateFor: nil, create: true
-        ).appendingPathComponent("discovery-\(sourceID).json")
+        return try AppDataDirectory.applicationSupport().appendingPathComponent("discovery-\(sourceID).json")
     }
 
     func load() throws -> DiscoverySnapshot? {

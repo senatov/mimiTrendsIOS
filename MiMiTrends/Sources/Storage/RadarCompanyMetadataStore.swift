@@ -30,8 +30,7 @@ actor RadarCompanyMetadataStore {
     isolated deinit { sqlite3_close(database) }
 
     static func defaultURL() throws -> URL {
-        try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
-                                    appropriateFor: nil, create: true)
+        try AppDataDirectory.applicationSupport()
             .appendingPathComponent("mimitrends-company-metadata.db")
     }
 

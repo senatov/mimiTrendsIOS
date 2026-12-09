@@ -1,8 +1,12 @@
-#if os(macOS) && DEBUG
+#if os(macOS) && (DEBUG || DEVELOPER_ID_DMG)
 import Foundation
 
 enum ScalableCLI {
+    #if DEVELOPER_ID_DMG
+    static let enabledKey = "scalable.cli.dmg.enabled.v1"
+    #else
     static let enabledKey = "scalable.cli.enabled.v1"
+    #endif
     private static let executablePaths = ["/opt/homebrew/bin/sc", "/usr/local/bin/sc"]
 
     static func verifySession() async throws {

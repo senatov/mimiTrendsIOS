@@ -45,10 +45,7 @@ actor WatchlistStore {
     }
 
     static func defaultURL() throws -> URL {
-        try FileManager.default.url(
-            for: .applicationSupportDirectory, in: .userDomainMask,
-            appropriateFor: nil, create: true
-        ).appendingPathComponent("mimitrends-watchlist.db")
+        try AppDataDirectory.applicationSupport().appendingPathComponent("mimitrends-watchlist.db")
     }
 
     func load() throws -> [WatchlistEntry] {
