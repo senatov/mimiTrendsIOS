@@ -47,6 +47,8 @@ struct RadarView: View {
                             companyName: chartCompanyName,
                             companyMetadata: companyMetadata[chartSymbol.uppercased()],
                             signal: selectedSignal,
+                            candidateISIN: marketCycle?.instrumentISINs[chartSymbol]
+                                ?? historyInstrumentISINs[chartSymbol],
                             currencyRates: currencyRates,
                             displayCurrency: displayCurrency,
                             refreshID: chartRefreshID,

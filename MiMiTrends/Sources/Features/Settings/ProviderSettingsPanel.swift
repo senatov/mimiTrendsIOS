@@ -45,6 +45,9 @@ struct ProviderSettingsPanel: View {
                                   endpoints: [.langSchwarzGermany, .langSchwarzStoxx, .langSchwarzEurope])
                 }
             }
+            #if os(macOS) && DEBUG
+            ScalableCLISettings()
+            #endif
             if let savingMessage {
                 Label(savingMessage, systemImage: "checkmark.circle")
                     .font(.callout)

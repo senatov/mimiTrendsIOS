@@ -6,6 +6,7 @@ struct RadarInstrumentChart: View {
     let companyName: String
     let companyMetadata: RadarCompanyMetadata?
     let signal: ScanResult?
+    let candidateISIN: String?
     let currencyRates: DisplayCurrencyRates?
     let displayCurrency: String
     let refreshID: Int
@@ -19,7 +20,23 @@ struct RadarInstrumentChart: View {
     @State private var showingSignalFocus = true
     @AppStorage("chart.range.v1") private var rangeRaw = RadarChartRange.oneDay.rawValue
 
+    #if os(macOS) && DEBUG
+    @AppStorage(ScalableCLI.enabledKey) private var scalableEnabled = false
+    #endif
+
     var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            #if os(macOS) && DEBUG
+            if scalableEnabled, let signal, let isin = signal.instrumentISIN ?? candidateISIN {
+                RadarScalableQuote(isin: isin, signal: signal, rates: currencyRates).id(isin)
+            }
+            #endif
+            chart
+        }
+    }
+
+    @ViewBuilder
+    private var chart: some View {
         if !symbol.hasPrefix("LS:") {
             candles(symbol: symbol, signal: signal)
         } else {
