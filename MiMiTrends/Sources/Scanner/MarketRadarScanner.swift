@@ -43,12 +43,12 @@ actor MarketRadarScanner {
         if let candidateStore {
             await pruneCandidateCache(candidateStore)
             if firstScan {
-                germanCandidates = (try? await candidateStore.candidateSnapshot(source: "tradingViewDE")) ?? []
-                usCandidates = (try? await candidateStore.candidateSnapshot(source: "tradingViewUS")) ?? []
-                activeGermanCandidates = (try? await candidateStore.candidateSnapshot(source: "tradingViewActiveDE")) ?? []
-                activeUSCandidates = (try? await candidateStore.candidateSnapshot(source: "tradingViewActiveUS")) ?? []
-                strongGermanCandidates = (try? await candidateStore.candidateSnapshot(source: "tradingViewStrongDE")) ?? []
-                strongUSCandidates = (try? await candidateStore.candidateSnapshot(source: "tradingViewStrongUS")) ?? []
+                germanCandidates = (try? await candidateStore.candidateSnapshot(source: "tradingViewDELargeCap")) ?? []
+                usCandidates = (try? await candidateStore.candidateSnapshot(source: "tradingViewUSLargeCap")) ?? []
+                activeGermanCandidates = (try? await candidateStore.candidateSnapshot(source: "tradingViewActiveDELargeCap")) ?? []
+                activeUSCandidates = (try? await candidateStore.candidateSnapshot(source: "tradingViewActiveUSLargeCap")) ?? []
+                strongGermanCandidates = (try? await candidateStore.candidateSnapshot(source: "tradingViewStrongDELargeCap")) ?? []
+                strongUSCandidates = (try? await candidateStore.candidateSnapshot(source: "tradingViewStrongUSLargeCap")) ?? []
                 eixISINs = (try? await candidateStore.eixSnapshot()) ?? []
             }
         }
@@ -112,8 +112,8 @@ actor MarketRadarScanner {
         for market in [TradingViewVolatilitySource.Market.germany, .unitedStates] {
             let active = market == .germany ? sessions.german == .regular : sessions.us.isTrading
             guard active else { continue }
-            let activeKey = market == .germany ? "tradingViewActiveDE" : "tradingViewActiveUS"
-            let strongKey = market == .germany ? "tradingViewStrongDE" : "tradingViewStrongUS"
+            let activeKey = market == .germany ? "tradingViewActiveDELargeCap" : "tradingViewActiveUSLargeCap"
+            let strongKey = market == .germany ? "tradingViewStrongDELargeCap" : "tradingViewStrongUSLargeCap"
             tradingViewTotals.operations += 1
             do {
                 let loaded = try await tradingView.loadActive(market)
@@ -162,7 +162,7 @@ actor MarketRadarScanner {
                 else { usCandidates = companies }
                 tradingViewTotals.received += loaded.count
                 tradingViewTotals.valid += loaded.count
-                let key = market == .germany ? "tradingViewDE" : "tradingViewUS"
+                let key = market == .germany ? "tradingViewDELargeCap" : "tradingViewUSLargeCap"
                 try? await candidateStore?.saveCandidateSnapshot(companies, source: key)
                 AppDiagnostics.shared.record(.info, "TradingView", "candidates-loaded",
                     "market=\(key) selected=\(loaded.count) refreshMinutes=10")

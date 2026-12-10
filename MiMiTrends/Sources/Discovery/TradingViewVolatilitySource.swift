@@ -14,6 +14,14 @@ struct TradingViewVolatilitySource: Sendable {
             return nil
         } }
 
+    private static func minimumCapitalization(_ market: Market) -> Double {
+        market == .germany ? 2_000_000_000 : 5_000_000_000
+    }
+
+    private static func minimumTurnover(_ market: Market) -> Double {
+        market == .germany ? 1_000_000 : 5_000_000
+    }
+
     private let session: URLSession
 
     init(session: URLSession = .shared) { self.session = session }
@@ -126,8 +134,7 @@ struct TradingViewVolatilitySource: Sendable {
         _ exchange: String, market: Market, ranking: Ranking
     ) async throws -> [TradingViewVolatilityCandidate] {
         let region = market == .germany ? "germany" : "america"
-        let strongTurnover = market == .germany ? 250_000 : 10_000_000
-        let strongChange = market == .germany ? 5 : 10
+        let minimumTurnover = Self.minimumTurnover(market)
         let dropColumn = ranking.dropColumn
         let priceColumn = ranking == .preMarket ? "premarket_close" : "close"
         let volumeColumn = ranking == .preMarket ? "premarket_volume" : "volume"
@@ -138,21 +145,20 @@ struct TradingViewVolatilitySource: Sendable {
         var filters: [[String: Any]] = [["left": "type", "operation": "equal", "right": "stock"],
                        ["left": "exchange", "operation": "equal", "right": exchange],
                        ["left": priceColumn, "operation": "egreater",
-                        "right": ranking == .strongRise ? 2 : 5],
+                        "right": 5],
                        ["left": "market_cap_basic", "operation": "egreater",
-                        "right": ranking == .strongRise ? 25_000_000 : 100_000_000],
+                        "right": Self.minimumCapitalization(market)],
                        ["left": ranking == .preMarket ? volumeColumn : "Value.Traded", "operation": "egreater",
-                        "right": ranking == .strongRise ? strongTurnover :
-                            (ranking == .preMarket ? 1 : market == .germany ? 500_000 : 1_000_000)]]
+                        "right": ranking == .preMarket ? 1 : minimumTurnover]]
         if ranking == .volatility {
             filters.append(["left": "relative_volume_10d_calc", "operation": "egreater",
                             "right": market == .germany ? 0.5 : 0.2])
         }
         if ranking == .strongRise {
-            filters.append(["left": "change", "operation": "egreater", "right": strongChange])
+            filters.append(["left": "change", "operation": "egreater", "right": 1])
         }
         if let dropColumn {
-            filters.append(["left": dropColumn, "operation": "eless", "right": -0.8])
+            filters.append(["left": dropColumn, "operation": "eless", "right": -0.4])
         }
         request.httpBody = try JSONSerialization.data(withJSONObject: [
             "filter": filters,
@@ -160,7 +166,7 @@ struct TradingViewVolatilitySource: Sendable {
             "columns": ["name", "description", "exchange", priceColumn, volumeColumn,
                         "relative_volume_10d_calc", "market_cap_basic", "Volatility.D", "isin",
                         dropColumn ?? "change"],
-            "sort": ["sortBy": dropColumn ?? (ranking == .preMarket ? volumeColumn : ranking == .activity ? "Value.Traded" : "Volatility.D"),
+            "sort": ["sortBy": dropColumn ?? (ranking == .preMarket ? volumeColumn : ranking == .activity ? "Value.Traded" : ranking == .strongRise ? "change" : "Volatility.D"),
                      "sortOrder": dropColumn == nil ? "desc" : "asc"],
             "range": [0, dropColumn != nil ? 49 : ranking == .activity ? 149 : ranking == .strongRise ? 99 : 299]
         ] as [String: Any])
@@ -246,22 +252,19 @@ struct TradingViewVolatilitySource: Sendable {
 
     private static func select(_ rows: [ScanRow], market: Market,
                                ranking: Ranking) -> [TradingViewVolatilityCandidate] {
-        let strongTurnover = market == .germany ? 250_000.0 : 10_000_000.0
-        let strongChange = market == .germany ? 5.0 : 10.0
         var seen = Set<String>()
         return rows.compactMap { row -> TradingViewVolatilityCandidate? in
             guard row.d.count >= 9, let name = row.d[1].text, let exchange = row.d[2].text,
                   let price = row.d[3].number, let volume = row.d[4].number,
                   let cap = row.d[6].number,
-                  cap >= (ranking == .strongRise ? 25_000_000 : 100_000_000),
-                  price * volume >= (ranking == .strongRise ? strongTurnover :
-                    (market == .germany ? 500_000 : 1_000_000)) else { return nil }
+                  cap >= minimumCapitalization(market),
+                  price * volume >= minimumTurnover(market) else { return nil }
             if ranking == .strongRise {
-                guard row.d.count >= 10, (row.d[9].number ?? 0) >= strongChange else { return nil }
+                guard row.d.count >= 10, (row.d[9].number ?? 0) >= 1 else { return nil }
             }
             let change = row.d.count >= 10 ? row.d[9].number : nil
             if ranking.dropColumn != nil {
-                guard let change, change <= -0.8 else { return nil }
+                guard let change, change <= -0.4 else { return nil }
             }
             let relativeVolume = row.d[5].number ?? 0
             let volatility = row.d[7].number ?? 0
@@ -285,11 +288,11 @@ struct TradingViewVolatilitySource: Sendable {
                   MarketCandidateFilter.accepts(symbol: symbol, name: name, price: price,
                     exchange: market == .germany ? "XETRA" : exchange,
                     currency: market == .germany ? "EUR" : "USD",
-                    minimumPrice: ranking == .strongRise ? 2 : 5)
+                    minimumPrice: 5)
             else { return nil }
             let score: Double
             if ranking == .activity || ranking == .preMarket { score = price * volume }
-        else if ranking == .strongRise { score = change ?? 0 }
+            else if ranking == .strongRise { score = change ?? 0 }
             else if ranking.dropColumn != nil { score = -(change ?? 0) }
             else {
                 score = min(volatility, 30) * sqrt(min(relativeVolume, 10))
@@ -329,8 +332,8 @@ struct TradingViewVolatilitySource: Sendable {
                   let relativeVolume = number(cells[5]),
                   relativeVolume >= (market == .germany ? 0.5 : 0.2),
                   let marketCap = number(cells[6]),
-                  marketCap >= 100_000_000,
-                  price * volume >= (market == .germany ? 500_000 : 1_000_000) else { return nil }
+                  marketCap >= minimumCapitalization(market),
+                  price * volume >= minimumTurnover(market) else { return nil }
             let links = MarketPageHTML.matches(#"<a\b[^>]*href="/symbols/[^\"]+"[^>]*>(.*?)</a>"#, in: cells[0])
             let name = links.last.map(MarketPageHTML.plainText) ?? ticker
             guard MarketCandidateFilter.accepts(symbol: symbol, name: name, price: price,

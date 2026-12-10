@@ -83,6 +83,11 @@ enum RadarSignalSelection {
         }
         guard validatedYahoo || !(requiresVolume || signal.dataStatus.hasPrefix("YAHOO_CANDLES")) else { return false }
         let minutes = Int(signal.signalWindowLabel.prefix { $0.isNumber }) ?? Int.max
+        if source == "smooth rise" {
+            return minutes >= preferences.sustainedMoveWindowMinutes &&
+                minutes <= preferences.sustainedMoveWindowMinutes + 1 &&
+                signal.windowChangePercent >= preferences.sustainedMovePercent
+        }
         if validatedYahoo && minutes > (source == multiHourRise ? 360 : 30) { return false }
         guard source == "rapid crash" else { return true }
         let threshold = minutes <= preferences.crashWindowMinutes
@@ -114,7 +119,7 @@ enum RadarSignalSelection {
         }
         if source == "confirmed reversal", latest.minuteEpochSeconds > signal.signalEpochMillis / 1_000,
            latest.close < signal.price { return nil }
-        if source == MultiHourRiseDetector.source.lowercased(),
+        if ["smooth rise", MultiHourRiseDetector.source.lowercased()].contains(source),
            latest.close < signal.signalPrice + (signal.price - signal.signalPrice) * 0.5 { return nil }
         signal.currentPrice = latest.close
         signal.currentPriceSource = "Yahoo candle"

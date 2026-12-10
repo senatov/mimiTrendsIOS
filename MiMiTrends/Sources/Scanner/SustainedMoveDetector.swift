@@ -19,38 +19,40 @@ enum SmoothRiseDetector {
         dataStatus: String? = nil,
         observedAtEpochSeconds: Int64? = nil
     ) -> ScanResult? {
-        let recent = bars.filter {
-            $0.minuteEpochSeconds >= nowEpochSeconds - settings.windowMinutes * 60 &&
+        let windowSeconds = settings.windowMinutes * 60
+        let valid = bars.filter {
+            $0.isValid && $0.symbol == symbol &&
+                $0.minuteEpochSeconds >= nowEpochSeconds - windowSeconds - 600 &&
                 $0.minuteEpochSeconds <= nowEpochSeconds
         }.sorted { $0.minuteEpochSeconds < $1.minuteEpochSeconds }
-        guard let end = recent.last,
+        guard let end = valid.last,
               end.minuteEpochSeconds >= nowEpochSeconds - 600,
               end.close >= settings.minimumPrice,
-              recent.count >= 20 else { return nil }
+              let startIndex = valid.lastIndex(where: {
+                  $0.minuteEpochSeconds <= end.minuteEpochSeconds - windowSeconds
+              }) else { return nil }
 
-        let reported = recent.filter { $0.volumeStatus == .reported && $0.volume > 0 }
+        let eventBars = valid[startIndex...]
+        let start = valid[startIndex]
+        guard end.minuteEpochSeconds - start.minuteEpochSeconds <= windowSeconds + 60,
+              eventBars.count >= 20 else { return nil }
+        let reported = eventBars.filter { $0.volumeStatus == .reported && $0.volume > 0 }
         guard reported.count >= 15,
               reported.reduce(0, { $0 + $1.close * $1.volume }) >= settings.minimumTurnover else {
             return nil
         }
 
-        let anchors = recent.dropLast(19).filter {
-            end.minuteEpochSeconds - $0.minuteEpochSeconds >= 1_200
-        }
-        guard let low = anchors.min(by: { $0.close < $1.close }) else { return nil }
-        let change = (end.close / low.close - 1) * 100
+        let change = (end.close / start.close - 1) * 100
         guard change >= settings.movePercent else { return nil }
 
-        let eventBars = recent.filter { $0.minuteEpochSeconds >= low.minuteEpochSeconds }
-        guard eventBars.count >= 20,
-              !zip(eventBars, eventBars.dropFirst()).contains(where: {
+        guard !zip(eventBars, eventBars.dropFirst()).contains(where: {
                   $0.1.minuteEpochSeconds - $0.0.minuteEpochSeconds > 300
-              }), isSmoothRise(eventBars, maximumPullbackPercent: settings.maximumPullbackPercent) else {
+              }), isSmoothRise(Array(eventBars), maximumPullbackPercent: settings.maximumPullbackPercent) else {
             return nil
         }
 
         return MarketSignalFactory.make(
-            symbol: symbol, bars: recent, start: low, end: end,
+            symbol: symbol, bars: Array(eventBars), start: start, end: end,
             eventBarCount: eventBars.count, changePercent: change,
             source: "Smooth rise",
             displayPrice: end.close, nowEpochSeconds: nowEpochSeconds,
@@ -69,12 +71,16 @@ enum SmoothRiseDetector {
         }
         guard maximumPullback <= maximumPullbackPercent else { return false }
 
-        var samples = stride(from: 0, to: bars.count, by: sampleInterval).map { bars[$0].close }
-        if (bars.count - 1) % sampleInterval != 0, let last = bars.last {
-            samples.append(last.close)
+        var samples = [bars[0]]
+        for bar in bars.dropFirst() where
+            bar.minuteEpochSeconds - samples[samples.count - 1].minuteEpochSeconds >= Int64(sampleInterval * 60) {
+            samples.append(bar)
+        }
+        if let last = bars.last, samples.last?.minuteEpochSeconds != last.minuteEpochSeconds {
+            samples.append(last)
         }
         guard samples.count > 1 else { return false }
-        let changes = zip(samples, samples.dropFirst()).map { ($1 / $0 - 1) * 100 }
+        let changes = zip(samples, samples.dropFirst()).map { ($1.close / $0.close - 1) * 100 }
         let risingRatio = Double(changes.filter { $0 >= 0.01 }.count) / Double(changes.count)
         let largestRise = changes.max() ?? 0
         return risingRatio >= minimumRisingSampleRatio && largestRise <= maximumSampleRisePercent

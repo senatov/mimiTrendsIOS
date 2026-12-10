@@ -220,10 +220,12 @@ final class RadarSignalSelectionTests: XCTestCase {
                         window: "4m", dataStatus: YahooCandleSignalPipeline.currentStatus)
         let validated = event("AAPL", source: "Rapid crash", at: 500, change: -1.2,
                              window: "4m", dataStatus: YahooCandleSignalPipeline.volumeValidatedStatus)
-        let tooLong = event("NOK", source: "Smooth rise", at: 500, change: 2.1,
+        let tooShort = event("NOK", source: "Smooth rise", at: 500, change: 2.1,
                             window: "71m", dataStatus: YahooCandleSignalPipeline.volumeValidatedStatus)
-        XCTAssertEqual(RadarSignalSelection.displayHistory([raw, validated, tooLong], since: 0, limit: 10)
-            .map(\.symbol), ["AAPL"])
+        let smooth = event("NVDA", source: "Smooth rise", at: 600, change: 1.4,
+                           window: "120m", dataStatus: YahooCandleSignalPipeline.volumeValidatedStatus)
+        XCTAssertEqual(RadarSignalSelection.displayHistory([raw, validated, tooShort, smooth], since: 0, limit: 10)
+            .map(\.symbol), ["NVDA", "AAPL"])
     }
 
     func testLegacyLiveFeedSignalsAreHidden() {

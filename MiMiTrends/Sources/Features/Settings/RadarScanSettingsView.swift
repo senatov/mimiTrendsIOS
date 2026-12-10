@@ -66,7 +66,7 @@ struct RadarScanSettingsView: View {
 
     private var sustainedGroup: some View {
         section("Smooth upward trend") {
-            Text("Looks for a steady rise with limited pullbacks across 5-minute samples. No market signal can guarantee a future gain.")
+            Text("Requires a steady rise across the full trend window, using 5-minute samples and limited pullbacks. No market signal can guarantee a future gain.")
                 .font(.body.weight(.light))
                 .foregroundStyle(TrendsColors.supportingInk)
             doubleRow("Minimum rise", value: $draft.sustainedMovePercent, range: 0.1...20, step: 0.1, unit: "%")
