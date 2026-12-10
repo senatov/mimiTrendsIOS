@@ -7,6 +7,7 @@ struct RadarSignalList: View {
     @Environment(RadarTableColorStore.self) private var tableColors
     @Environment(RadarTableTypographyStore.self) private var tableTypography
     @Environment(\.colorScheme) private var colorScheme
+    @Binding var symbol: String
     let signals: [ScanResult]
     let activity: RadarActivity?
     let companyNames: [String: String]
@@ -17,11 +18,13 @@ struct RadarSignalList: View {
     let compact: Bool
     let panelWidth: CGFloat
     let errorMessage: String?
+    let isHistoryLoading: Bool
     let emptyStateMessage: String
     let onSelect: (ScanResult) -> Void
     @AppStorage("radar.sort.column.v1") private var storedSortColumn = RadarSortColumn.age.rawValue
     @AppStorage("radar.sort.ascending.v1") private var ascending = true
     @State private var columnWidthOverrides: [RadarSortColumn: CGFloat] = [:]
+    @FocusState private var searchFocused: Bool
     @State private var coverageRequest: RadarCoverageRequest?
     private var sortColumn: RadarSortColumn {
         get { RadarSortColumn(rawValue: storedSortColumn) ?? .age }
@@ -75,28 +78,24 @@ struct RadarSignalList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            HStack(alignment: .center, spacing: 10) {
-                Label("CANDLE RADAR", systemImage: "dot.radiowaves.left.and.right")
-                    .font(.system(.subheadline, design: .monospaced).weight(.bold))
-                    .tracking(0.7)
-                    .foregroundStyle(.primary)
-                Text("\(signals.count - watchCount) SIGNALS")
-                    .font(.system(.caption, design: .monospaced).weight(.medium))
-                    .foregroundStyle(tableColor(.signalMutedText))
-                Text("· DE \(germanCount)")
-                    .font(.system(.caption, design: .monospaced).weight(.medium))
-                    .foregroundStyle(tableColor(.signalMutedText))
-                if watchCount > 0 {
-                    Text("· \(watchCount) WATCH")
-                        .font(.system(.caption, design: .monospaced).weight(.medium))
-                        .foregroundStyle(tableColor(.signalBodyText))
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    radarHeading
+                        .fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: 0)
+                    symbolSearch
+                        .frame(width: 200)
                 }
-                Text(displayCurrency)
-                    .font(.system(.caption2, design: .monospaced).weight(.bold))
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 4)
-                    .background(tableColor(.signalHeaderFill), in: RoundedRectangle(cornerRadius: 5))
-                    .help(currencyRates.map { "ECB reference rates dated \($0.date)" } ?? "Waiting for ECB exchange rates")
+                VStack(alignment: .trailing, spacing: 6) {
+                    ViewThatFits(in: .horizontal) {
+                        radarHeading
+                            .fixedSize(horizontal: true, vertical: false)
+                        radarTitle
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    symbolSearch
+                        .frame(maxWidth: 200)
+                }
             }
             Divider()
             Text(watchCount > 0
@@ -108,7 +107,9 @@ struct RadarSignalList: View {
             if let errorMessage {
                 Text(errorMessage).font(.footnote).foregroundStyle(.red)
             }
-            if signals.isEmpty {
+            if isHistoryLoading {
+                RadarWarmupOverlay()
+            } else if signals.isEmpty {
                 VStack {
                     Spacer(minLength: 16)
                     if let activity {
@@ -189,6 +190,62 @@ struct RadarSignalList: View {
                 .padding(.trailing, scrollbarGutter)
         }
         .overlay(alignment: .bottom) { tableSeparator }
+    }
+
+    private var radarTitle: some View {
+        Label("CANDLE RADAR", systemImage: "dot.radiowaves.left.and.right")
+            .font(.system(.subheadline, design: .monospaced).weight(.bold))
+            .tracking(0.7)
+            .foregroundStyle(.primary)
+    }
+
+    private var radarHeading: some View {
+        HStack(spacing: 10) {
+            radarTitle
+            Text("\(signals.count - watchCount) SIGNALS")
+                .font(.system(.caption, design: .monospaced).weight(.medium))
+                .foregroundStyle(tableColor(.signalMutedText))
+            Text("· DE \(germanCount)")
+                .font(.system(.caption, design: .monospaced).weight(.medium))
+                .foregroundStyle(tableColor(.signalMutedText))
+            if watchCount > 0 {
+                Text("· \(watchCount) WATCH")
+                    .font(.system(.caption, design: .monospaced).weight(.medium))
+                    .foregroundStyle(tableColor(.signalBodyText))
+            }
+            Text(displayCurrency)
+                .font(.system(.caption2, design: .monospaced).weight(.bold))
+                .padding(.horizontal, 7)
+                .padding(.vertical, 4)
+                .background(tableColor(.signalHeaderFill), in: RoundedRectangle(cornerRadius: 5))
+                .help(currencyRates.map { "ECB reference rates dated \($0.date)" } ?? "Waiting for ECB exchange rates")
+        }
+    }
+
+    private var symbolSearch: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            TextField("Ticker symbol", text: $symbol)
+                .textFieldStyle(.plain)
+                .focused($searchFocused)
+                .autocorrectionDisabled()
+                .accessibilityLabel("Radar symbol")
+                .accessibilityIdentifier("radarSymbolField")
+        }
+        .font(.callout)
+        .padding(.horizontal, 10)
+        #if os(iOS)
+        .frame(minHeight: 44)
+        #else
+        .frame(minHeight: 28)
+        #endif
+        .background(.quaternary, in: Capsule())
+        .overlay {
+            Capsule().strokeBorder(searchFocused ? Color.accentColor : Color.clear, lineWidth: 2)
+                .allowsHitTesting(false)
+        }
     }
 
     private func headerCell(_ column: RadarSortColumn, width: CGFloat) -> some View {

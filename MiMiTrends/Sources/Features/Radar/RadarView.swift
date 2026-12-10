@@ -7,6 +7,7 @@ struct RadarView: View {
     @AppStorage("display.currency.v1") var displayCurrency = "EUR"
     @AppStorage("provider.configurationRevision.v1") var providerConfigurationRevision = 0
     @Binding var symbol: String
+    @Binding var workspace: String
     let onManageWatchlist: () -> Void
     let onOpenProviderSettings: () -> Void
     @State var recentSignals: [ScanResult] = []
@@ -70,11 +71,18 @@ struct RadarView: View {
             .navigationTitle("Radar")
             #endif
             .toolbar {
-                RadarHeader(symbol: $symbol, candidateCount: marketCycle?.candidates.count,
-                            sourcesOpen: showingSources,
-                            onToggleSources: { showingSources.toggle() },
-                            onRefresh: { Task { await refreshSignals() } },
-                            onManageWatchlist: onManageWatchlist)
+                if workspace == "radar" {
+                    #if os(iOS)
+                    ToolbarItem(placement: .principal) {
+                        WorkspaceGlassPicker(selection: $workspace)
+                    }
+                    #endif
+                    RadarHeader(candidateCount: marketCycle?.candidates.count,
+                                sourcesOpen: showingSources,
+                                onToggleSources: { showingSources.toggle() },
+                                onRefresh: { Task { await refreshSignals() } },
+                                onManageWatchlist: onManageWatchlist)
+                }
             }
             .task(id: "\(scenePhase)|\(maxResults)|\(maxAgeHours)") { await refreshSignalHistoryWhileActive() }
             .task(id: "\(companyMetadataRequestKey)|\(providerConfigurationRevision)") {
@@ -168,6 +176,7 @@ struct RadarView: View {
 
     private func signalList(compact: Bool, width: CGFloat) -> some View {
         RadarSignalList(
+            symbol: $symbol,
             signals: visibleSignals,
             activity: nil,
             companyNames: radarCompanyNames,
@@ -178,18 +187,15 @@ struct RadarView: View {
             compact: compact,
             panelWidth: width,
             errorMessage: historyError,
+            isHistoryLoading: isHistoryLoading,
             emptyStateMessage: emptyRadarMessage,
             onSelect: { signal in
                 selectedSignal = signal.dataStatus == RadarGermanWatchCandidates.dataStatus ? nil : signal
                 symbol = signal.symbol
             }
         )
-        .allowsHitTesting(!isHistoryLoading)
-        .accessibilityHidden(isHistoryLoading)
         .overlay {
-            if isHistoryLoading {
-                RadarWarmupOverlay()
-            } else if marketCycle == nil {
+            if !isHistoryLoading && marketCycle == nil {
                 RadarActivityBanner(activity: .loadingRankings(previousCount: nil))
                     .padding()
                     .allowsHitTesting(false)

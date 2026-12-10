@@ -8,22 +8,44 @@ struct ContentView: View {
     @AppStorage("appearance.theme.v1") private var theme = "light"
     @State private var selectedTab = "radar"
 
-    var body: some View {
-        TabView(selection: $selectedTab) {
-            Tab("Radar", systemImage: "waveform.path.ecg", value: "radar") {
-                RadarView(
-                    symbol: $radarSymbol,
-                    onManageWatchlist: { showingWatchlist = true },
-                    onOpenProviderSettings: {
-                        UserDefaults.standard.set("providers", forKey: "settings.section.v1")
-                        selectedTab = "settings"
-                    }
-                )
-            }
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var hasVisitedSettings = false
 
-            Tab("Settings", systemImage: "gearshape", value: "settings") {
+    var body: some View {
+        ZStack {
+            RadarView(
+                symbol: $radarSymbol,
+                workspace: $selectedTab,
+                onManageWatchlist: { showingWatchlist = true },
+                onOpenProviderSettings: {
+                    UserDefaults.standard.set("providers", forKey: "settings.section.v1")
+                    selectedTab = "settings"
+                }
+            )
+            .environment(\.scenePhase, selectedTab == "radar" ? scenePhase : .inactive)
+            .opacity(selectedTab == "radar" ? 1 : 0)
+            .allowsHitTesting(selectedTab == "radar")
+            .disabled(selectedTab != "radar")
+            .accessibilityHidden(selectedTab != "radar")
+
+            if hasVisitedSettings || selectedTab == "settings" {
                 SettingsView()
+                    #if os(iOS)
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        WorkspaceGlassPicker(selection: $selectedTab)
+                            .padding(.vertical, 4)
+                            .frame(maxWidth: .infinity)
+                            .background(TrendsColors.canvas)
+                    }
+                    #endif
+                    .opacity(selectedTab == "settings" ? 1 : 0)
+                    .allowsHitTesting(selectedTab == "settings")
+                    .disabled(selectedTab != "settings")
+                    .accessibilityHidden(selectedTab != "settings")
             }
+        }
+        .onChange(of: selectedTab) { _, tab in
+            if tab == "settings" { hasVisitedSettings = true }
         }
         .sheet(isPresented: $showingWatchlist) {
             WatchlistView { symbol in
@@ -34,15 +56,72 @@ struct ContentView: View {
         .environment(tableColors)
         .environment(tableTypography)
         .preferredColorScheme(theme == "dark" ? .dark : theme == "light" ? .light : nil)
+        #if os(macOS)
         .toolbar {
-            #if os(macOS)
+            ToolbarItem(placement: .principal) {
+                WorkspaceGlassPicker(selection: $selectedTab)
+            }
+            .visibilityPriority(.high)
             ToolbarItem(placement: .navigation) {
                 HeaderBuildBadge()
             }
+            .visibilityPriority(.low)
             ToolbarItem(placement: .automatic) {
                 HeaderResourceBadges()
             }
-            #endif
+            .visibilityPriority(.low)
         }
+        #endif
+    }
+}
+
+struct WorkspaceGlassPicker: View {
+    @Binding var selection: String
+    @Namespace private var glass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GlassEffectContainer(spacing: 0) {
+            HStack(spacing: 3) {
+                segment("Radar", icon: "waveform.path.ecg", value: "radar")
+                segment("Settings", icon: "gearshape", value: "settings")
+            }
+            .padding(3)
+            .glassEffect(.regular, in: Capsule())
+        }
+        .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: selection)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Workspace")
+    }
+
+    private func segment(_ title: String, icon: String, value: String) -> some View {
+        let selected = selection == value
+        return Button {
+            selection = value
+        } label: {
+            Label(title, systemImage: icon)
+                .labelStyle(.titleAndIcon)
+                .font(.subheadline.weight(selected ? .semibold : .medium))
+                .foregroundStyle(selected ? Color.primary : Color.secondary)
+                .lineLimit(1)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 5)
+                #if os(iOS)
+                .frame(minHeight: 44)
+                #else
+                .frame(minHeight: 26)
+                #endif
+                .contentShape(Capsule())
+                .background {
+                    if selected {
+                        Color.clear
+                            .glassEffect(.regular.tint(Color.accentColor.opacity(0.24)), in: Capsule())
+                            .glassEffectID("selection", in: glass)
+                    }
+                }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("workspaceTab-\(value)")
     }
 }

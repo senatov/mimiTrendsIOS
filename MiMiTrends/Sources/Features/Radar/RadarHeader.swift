@@ -1,7 +1,6 @@
 import SwiftUI
 
 struct RadarHeader: ToolbarContent {
-    @Binding var symbol: String
     let candidateCount: Int?
     let sourcesOpen: Bool
     let onToggleSources: () -> Void
@@ -10,20 +9,10 @@ struct RadarHeader: ToolbarContent {
 
     var body: some ToolbarContent {
         #if os(iOS)
-        ToolbarItem(placement: .topBarLeading) { symbolField }
         ToolbarItemGroup(placement: .topBarTrailing) { actionButtons }
         #else
-        ToolbarItem(placement: .navigation) { symbolField }
         ToolbarItemGroup(placement: .automatic) { actionButtons }
         #endif
-    }
-
-    private var symbolField: some View {
-        TextField("Ticker symbol", text: $symbol)
-            .textFieldStyle(.roundedBorder)
-            .autocorrectionDisabled()
-            .frame(width: 200)
-            .accessibilityLabel("Radar symbol")
     }
 
     private var actionButtons: some View {
