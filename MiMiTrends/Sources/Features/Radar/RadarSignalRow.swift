@@ -70,6 +70,7 @@ struct RadarSignalRow: View {
                 movement
                 windowText
             }
+            dailyChanges
             ageText
         }
         .contentShape(Rectangle())
@@ -83,24 +84,27 @@ struct RadarSignalRow: View {
             .frame(width: widths.company, alignment: .leading)
             .contentShape(Rectangle())
             .onTapGesture(perform: onSelect)
-            HStack(spacing: 6) {
-                eventBadge
-                    .onTapGesture(perform: onSelect)
-                Spacer(minLength: 4)
-                eventSparkline
-                    .onTapGesture(perform: onSelect)
-                Button {
-                    onShowCoverage(RadarCoverageRequest(symbol: signal.symbol, companyName: companyName))
-                } label: {
-                    Image(systemName: "ear")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(RadarColorHex.color(actionIconColor) ?? tableColor(.signalActionAccent))
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    eventBadge
+                        .onTapGesture(perform: onSelect)
+                    Spacer(minLength: 4)
+                    eventSparkline
+                        .onTapGesture(perform: onSelect)
+                    Button {
+                        onShowCoverage(RadarCoverageRequest(symbol: signal.symbol, companyName: companyName))
+                    } label: {
+                        Image(systemName: "ear")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(RadarColorHex.color(actionIconColor) ?? tableColor(.signalActionAccent))
+                    }
+                    .buttonStyle(TrendsActionButtonStyle(tint: tableColor(.signalActionAccent), compact: true, tiny: true))
+                    .fixedSize(horizontal: true, vertical: false)
+                    .accessibilityLabel("Rumors for \(signal.symbol)")
+                    .accessibilityHint("Show news for this stock")
+                    .help("Rumors for \(signal.symbol)")
                 }
-                .buttonStyle(TrendsActionButtonStyle(tint: tableColor(.signalActionAccent), compact: true, tiny: true))
-                .fixedSize(horizontal: true, vertical: false)
-                .accessibilityLabel("Rumors for \(signal.symbol)")
-                .accessibilityHint("Show news for this stock")
-                .help("Rumors for \(signal.symbol)")
+                dailyChanges
             }
             .padding(.leading, 6)
             .padding(.trailing, 16)
@@ -130,6 +134,12 @@ struct RadarSignalRow: View {
                 .onTapGesture(perform: onSelect)
         }
         .font(tableTypography.font(size: tableTypography.size))
+    }
+
+    @ViewBuilder private var dailyChanges: some View {
+        if !isGermanWatch && MarketCandidateFilter.supportsYahooBars(symbol: signal.symbol) {
+            RadarDailyChangesView(signal: signal)
+        }
     }
 
     private var companyIdentity: some View {

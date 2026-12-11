@@ -118,6 +118,28 @@ struct YahooRadarSource: Sendable {
         return try Self.decodeBars(try await loadWithFallback(path: path), symbol: symbol)
     }
 
+    func radarDailyBars(symbol: String) async throws -> [MinuteBar] {
+        guard MarketCandidateFilter.supportsYahooBars(symbol: symbol),
+              var endpoint = URLComponents(url: YahooAPIEndpoint.primary, resolvingAgainstBaseURL: false) else {
+            throw RadarSourceError.invalidSymbol
+        }
+        endpoint.path = "/v8/finance/chart/\(symbol)"
+        endpoint.queryItems = [
+            URLQueryItem(name: "range", value: "3mo"),
+            URLQueryItem(name: "interval", value: "1d"),
+            URLQueryItem(name: "includePrePost", value: "false")
+        ]
+        guard let url = endpoint.url else { throw RadarSourceError.invalidSymbol }
+        let root = try await loadJSON(url)
+        let chart = root["chart"] as? [String: Any]
+        let result = (chart?["result"] as? [[String: Any]])?.first
+        let meta = result?["meta"] as? [String: Any]
+        guard (meta?["symbol"] as? String)?.caseInsensitiveCompare(symbol) == .orderedSame else {
+            throw RadarSourceError.invalidResponse
+        }
+        return try Self.decodeBars(root, symbol: symbol, maximumBars: 100)
+    }
+
     func historicalMinuteBars(symbol: String, from: Int64, through: Int64) async throws -> [MinuteBar] {
         guard MarketCandidateFilter.supportsYahooBars(symbol: symbol), through > from,
               through - from <= 86_400,
