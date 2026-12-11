@@ -224,8 +224,27 @@ final class RadarSignalSelectionTests: XCTestCase {
                             window: "71m", dataStatus: YahooCandleSignalPipeline.volumeValidatedStatus)
         let smooth = event("NVDA", source: "Smooth rise", at: 600, change: 1.4,
                            window: "120m", dataStatus: YahooCandleSignalPipeline.volumeValidatedStatus)
-        XCTAssertEqual(RadarSignalSelection.displayHistory([raw, validated, tooShort, smooth], since: 0, limit: 10)
+        let legacy = event("AMD", source: "Sustained rise", at: 700, change: 1.8, window: "120m")
+        XCTAssertEqual(RadarSignalSelection.displayHistory([raw, validated, tooShort, smooth, legacy],
+            since: 0, limit: 10, nowMillis: 1_000)
             .map(\.symbol), ["NVDA", "AAPL"])
+    }
+
+    func testDelayedSmoothRiseNeedsFreshConfirmationAndExpiresAfterRetracement() {
+        let signal = event("SIE.DE", source: "Smooth rise", at: 7_200_000, change: 1.4, window: "120m",
+                           dataStatus: YahooCandleSignalPipeline.delayedVolumeValidatedStatus, anchor: 98.6)
+        func displayed(now: Int64, latest: MinuteBar? = nil) -> [ScanResult] {
+            RadarSignalSelection.displayHistory([signal], since: 0, limit: 10,
+                latestBars: latest.map { [signal.symbol: $0] } ?? [:], nowMillis: now)
+        }
+        XCTAssertEqual(displayed(now: 8_280_000).count, 1)
+        XCTAssertTrue(displayed(now: 8_880_000).isEmpty)
+        let holding = MinuteBar(symbol: signal.symbol, minuteEpochSeconds: 7_920,
+                                open: 100, high: 100, low: 100, close: 100, volume: 1_000)
+        let retraced = MinuteBar(symbol: signal.symbol, minuteEpochSeconds: 7_920,
+                                  open: 100, high: 100, low: 98, close: 98, volume: 1_000)
+        XCTAssertEqual(displayed(now: 8_880_000, latest: holding).first?.currentPrice, 100)
+        XCTAssertTrue(displayed(now: 8_880_000, latest: retraced).isEmpty)
     }
 
     func testLegacyLiveFeedSignalsAreHidden() {

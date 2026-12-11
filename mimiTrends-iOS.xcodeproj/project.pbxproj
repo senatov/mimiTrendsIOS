@@ -186,6 +186,7 @@
 		F4886CBDE079DA5248D9DE4E /* TraderFoxRadarSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = E299093ABF5E3C6E0913488F /* TraderFoxRadarSource.swift */; };
 		F55A87ED5DD6231E28E46817 /* LSQuoteHistoryChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F8D0A1AB4172F7B65194AF8 /* LSQuoteHistoryChart.swift */; };
 		F5CFA707D78337A1E1F43E3F /* RadarHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6552EA3319AF0CE227CE19C9 /* RadarHeader.swift */; };
+		F7014A97844D84CBFAA2EC80 /* RadarChartMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5886BC7588376DC8E53286DD /* RadarChartMenu.swift */; };
 		F83C057C3D8DD66FA742C3EB /* EIXInstrumentSourceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 638F648ACD1B376565C68E65 /* EIXInstrumentSourceTests.swift */; };
 		F940CE41E5FA0912F05BE82A /* ProviderInstrument.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6ABD71D692C066C6F70FD7DA /* ProviderInstrument.swift */; };
 		FBFF440E689DD475C4AEFC0B /* RadarChartDataTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B215D2A814E439DF586FFF1 /* RadarChartDataTests.swift */; };
@@ -267,6 +268,7 @@
 		56C38D8E8CDAD977580D23F3 /* RadarTradingSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarTradingSession.swift; sourceTree = "<group>"; };
 		572090D6BCBD08CD6650E878 /* TradeImportAction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TradeImportAction.swift; sourceTree = "<group>"; };
 		57D12ACE7FF0615020107FDF /* YahooCandleSignalPipelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YahooCandleSignalPipelineTests.swift; sourceTree = "<group>"; };
+		5886BC7588376DC8E53286DD /* RadarChartMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarChartMenu.swift; sourceTree = "<group>"; };
 		5B8AA63026829A74E3A98AC7 /* WatchlistStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchlistStore.swift; sourceTree = "<group>"; };
 		5C17D9D72BFFF525C144DA43 /* ControlAppearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlAppearance.swift; sourceTree = "<group>"; };
 		5D2141CD3B3B5BB48C58DB5B /* BrowserPageRequestTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserPageRequestTests.swift; sourceTree = "<group>"; };
@@ -706,6 +708,7 @@
 				923F1C69FB01B960C90E4AF7 /* RadarChartData.swift */,
 				3593A5C2A5AD649D5E72B3B4 /* RadarChartDiagnosticView.swift */,
 				C5205E4093E24CFD92C9F019 /* RadarChartHeader.swift */,
+				5886BC7588376DC8E53286DD /* RadarChartMenu.swift */,
 				4CB9BC7FCE59C13DD7A536A1 /* RadarChartPlot.swift */,
 				517EEB88A6A2636A58C09DFB /* RadarChartPreview.swift */,
 				1B1C89214D498ABDB95C8460 /* RadarChartTimeline.swift */,
@@ -951,6 +954,7 @@
 				ABC4CC792F9A771D681D2802 /* RadarChartData.swift in Sources */,
 				9ED910FC2A130A48A2372254 /* RadarChartDiagnosticView.swift in Sources */,
 				7F8FA1E9574D5FE465BE1518 /* RadarChartHeader.swift in Sources */,
+				F7014A97844D84CBFAA2EC80 /* RadarChartMenu.swift in Sources */,
 				9B2E1789F379A2C23E6306B5 /* RadarChartPlot.swift in Sources */,
 				B9DEC7CD282978431B054494 /* RadarChartPreview.swift in Sources */,
 				DA23091647B4E2A94A9A5C90 /* RadarChartTimeline.swift in Sources */,

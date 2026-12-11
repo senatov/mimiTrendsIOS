@@ -181,6 +181,7 @@ struct RadarView: View {
             activity: nil,
             companyNames: radarCompanyNames,
             companyMetadata: companyMetadata,
+            instrumentISINs: historyInstrumentISINs,
             currencyRates: currencyRates,
             displayCurrency: displayCurrency,
             selected: selectedSignal,

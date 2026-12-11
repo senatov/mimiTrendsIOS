@@ -13,6 +13,7 @@ struct RadarSignalRow: View {
     let signal: ScanResult
     let companyName: String
     let companyMetadata: RadarCompanyMetadata?
+    let instrumentISIN: String?
     let currencyRates: DisplayCurrencyRates?
     let displayCurrency: String
     let compact: Bool
@@ -43,7 +44,7 @@ struct RadarSignalRow: View {
         .accessibilityHint(isGermanWatch ? "Unconfirmed German watch candidate; open stock chart" : "Open stock chart")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(.default) { onSelect() }
-        .contextMenu {
+        .radarChartMenu(symbol: signal.symbol, isin: instrumentISIN) {
             Button("Copy search keyword", systemImage: "doc.on.doc") {
                 copy(RadarSearchKeyword.from(companyName: companyName, symbol: signal.symbol))
             }
@@ -134,7 +135,7 @@ struct RadarSignalRow: View {
     private var companyIdentity: some View {
         HStack(spacing: 5) {
             RadarCompanyMark(metadata: companyMetadata, name: companyName, showsPlaceholder: true)
-            Text(companyName).lineLimit(1)
+            Text(companyName).font(.body).lineLimit(1)
             if let flag = RadarCompanyMetadata.flag(for: RadarCompanyMetadata.listingCountry(for: signal.symbol)) {
                 Text(flag).accessibilityLabel("Listing country")
             }
@@ -166,7 +167,7 @@ struct RadarSignalRow: View {
             .font(tableTypography.font(size: tableTypography.size * 0.86).monospacedDigit())
             .foregroundStyle(signal.windowChangePercent < 0 ? tableColor(.fall) : tableColor(.rise))
             .lineLimit(1)
-            .help("Price change during the recorded event window")
+            .help("Change over the \(signal.signalWindowLabel) event window, ending \(eventDate.formatted(date: .abbreviated, time: .shortened)).")
     }
 
     private var windowText: some View {

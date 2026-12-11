@@ -72,7 +72,7 @@ enum RadarSignalSelection {
         guard !["QUOTE_NO_VOLUME", "BOERSE_PRICE_NO_VOLUME", "FINNHUB_LIVE"].contains(signal.dataStatus),
               !signal.symbol.hasPrefix("LS:") else { return false }
         let source = signal.signalSource.lowercased()
-        guard source != "rapid rise", source != "sharp rebound" else { return false }
+        guard !["rapid rise", "sharp rebound", "sustained rise"].contains(source) else { return false }
         let multiHourRise = MultiHourRiseDetector.source.lowercased()
         let requiresVolume = ["rapid crash", "confirmed reversal", "smooth rise", multiHourRise].contains(source)
         let validatedYahoo = signal.dataStatus == YahooCandleSignalPipeline.volumeValidatedStatus ||
@@ -109,7 +109,8 @@ enum RadarSignalSelection {
               latestAtMillis > signal.signalEpochMillis,
               latestAtMillis <= evaluationMillis + 60_000,
               evaluationMillis - latestAtMillis <= 600_000 else {
-            return source == "confirmed reversal" && evaluationMillis - signal.signalEpochMillis > 600_000
+            let needsFreshConfirmation = source == "confirmed reversal" || source == "smooth rise"
+            return needsFreshConfirmation && evaluationMillis - signal.signalEpochMillis > 600_000
                 ? nil : signal
         }
         if source == "rapid crash", latest.close >= signal.signalPrice { return nil }

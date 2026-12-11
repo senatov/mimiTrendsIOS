@@ -12,6 +12,7 @@ struct RadarSignalList: View {
     let activity: RadarActivity?
     let companyNames: [String: String]
     let companyMetadata: [String: RadarCompanyMetadata]
+    let instrumentISINs: [String: String]
     let currencyRates: DisplayCurrencyRates?
     let displayCurrency: String
     let selected: ScanResult?
@@ -143,6 +144,7 @@ struct RadarSignalList: View {
                                     signal: item.signal,
                                     companyName: companyDisplayName(for: item.signal.symbol),
                                     companyMetadata: companyMetadata[item.signal.symbol],
+                                    instrumentISIN: item.signal.instrumentISIN ?? instrumentISINs[item.signal.symbol],
                                     currencyRates: currencyRates,
                                     displayCurrency: displayCurrency,
                                     compact: compact,

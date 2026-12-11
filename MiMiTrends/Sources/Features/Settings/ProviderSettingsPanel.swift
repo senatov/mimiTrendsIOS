@@ -8,6 +8,8 @@ struct ProviderSettingsPanel: View {
     @AppStorage("provider.configurationRevision.v1") private var providerConfigurationRevision = 0
     @AppStorage("provider.healthRevision.v1") private var providerHealthRevision = 0
 
+    @AppStorage(RadarChartProvider.preferenceKey) private var chartProvider = RadarChartProvider.yahoo
+
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
@@ -21,6 +23,17 @@ struct ProviderSettingsPanel: View {
                 }
                 Spacer(minLength: 12)
                 TrendsActionButton(title: "Save URLs", systemImage: "checkmark") { save() }
+            }
+            SettingsGroup(title: "Instrument chart links", compact: true) {
+                Picker("Chart provider", selection: $chartProvider) {
+                    ForEach(RadarChartProvider.allCases) { provider in
+                        Text(provider.rawValue).tag(provider)
+                    }
+                }
+                .pickerStyle(.menu)
+                Text("Open the chart from a stock’s context menu in Radar or Candidates. Lang & Schwarz and Tradegate BSX require an ISIN and can show a different trading venue.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
             }
             if width >= 980 {
                 HStack(alignment: .top, spacing: 8) {
