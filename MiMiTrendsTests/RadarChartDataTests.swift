@@ -2,6 +2,17 @@ import XCTest
 @testable import MiMiTrends
 
 final class RadarChartDataTests: XCTestCase {
+    @MainActor
+    func testChartLinkHandlesBackgroundCompletion() async {
+        for expected in [true, false] {
+            let accepted = await RadarChartLink.open { completion in
+                DispatchQueue.global().async { completion(expected) }
+            }
+            MainActor.assertIsolated()
+            XCTAssertEqual(accepted, expected)
+        }
+    }
+
     func testEMAUsesDesktopSeedAndSmoothing() {
         let bars = [10.0, 12.0, 14.0].enumerated().map { index, close in
             bar(minute: Int64(index + 1), close: close)

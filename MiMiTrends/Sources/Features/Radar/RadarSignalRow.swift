@@ -49,7 +49,7 @@ struct RadarSignalRow: View {
                 copy(RadarSearchKeyword.from(companyName: companyName, symbol: signal.symbol))
             }
             Button("Copy ticker", systemImage: "number") { copy(signal.symbol) }
-            Button("Open Stock", systemImage: "chart.xyaxis.line", action: onSelect)
+            Button(isSelected ? "Refresh Radar Chart" : "Show in Radar Chart", systemImage: "chart.xyaxis.line", action: onSelect)
             Text(eventTiming)
         }
     }

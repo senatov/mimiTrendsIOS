@@ -57,16 +57,17 @@ private struct RadarChartMenu<Items: View>: ViewModifier {
     func body(content: Content) -> some View {
         content
             .contextMenu {
-                if provider.isAvailable(symbol: symbol, isin: isin) {
-                    Button("Open in \(provider.rawValue)", systemImage: "arrow.up.right.square", action: openChart)
-                        .disabled(opening)
+                chartButton(provider)
+                Menu("Other Chart Sites", systemImage: "globe") {
+                    ForEach(RadarChartProvider.allCases.filter { $0 != provider }) { site in
+                        chartButton(site)
+                    }
                 }
                 items
             }
             .accessibilityActions {
-                if provider.isAvailable(symbol: symbol, isin: isin) {
-                    Button("Open in \(provider.rawValue)", action: openChart)
-                        .disabled(opening)
+                ForEach(RadarChartProvider.allCases) { site in
+                    chartButton(site)
                 }
             }
             .alert("Chart unavailable", isPresented: Binding(
@@ -79,19 +80,38 @@ private struct RadarChartMenu<Items: View>: ViewModifier {
             }
     }
 
-    private func openChart() {
+    private func chartButton(_ site: RadarChartProvider) -> some View {
+        let available = site.isAvailable(symbol: symbol, isin: isin)
+        let reason = site == .yahoo ? "unsupported ticker" : "ISIN required"
+        let suffix = available ? "" : " (\(reason))"
+        return Button("Open in \(site.rawValue)\(suffix)", systemImage: "arrow.up.right.square") {
+            openChart(site)
+        }
+        .disabled(opening || !available)
+    }
+
+    private func openChart(_ selected: RadarChartProvider) {
         guard !opening else { return }
-        let selected = provider
         opening = true
-        Task {
+        Task { @MainActor in
             defer { opening = false }
-            if let url = await selected.chartURL(symbol: symbol, isin: isin) {
-                openURL(url) { accepted in
-                    if !accepted { failedProvider = selected }
-                }
-            } else {
+            guard let url = await selected.chartURL(symbol: symbol, isin: isin) else {
                 failedProvider = selected
+                return
             }
+            let accepted = await RadarChartLink.open { completion in
+                openURL(url, completion: completion)
+            }
+            if !accepted { failedProvider = selected }
+        }
+    }
+}
+
+enum RadarChartLink {
+    // AppKit may call the completion on a background queue.
+    @MainActor static func open(_ launch: (@escaping @Sendable (Bool) -> Void) -> Void) async -> Bool {
+        await withCheckedContinuation { continuation in
+            launch { accepted in continuation.resume(returning: accepted) }
         }
     }
 }

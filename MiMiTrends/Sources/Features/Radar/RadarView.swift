@@ -191,6 +191,7 @@ struct RadarView: View {
             isHistoryLoading: isHistoryLoading,
             emptyStateMessage: emptyRadarMessage,
             onSelect: { signal in
+                if chartSymbol == signal.symbol { chartRefreshID += 1 }
                 selectedSignal = signal.dataStatus == RadarGermanWatchCandidates.dataStatus ? nil : signal
                 symbol = signal.symbol
             }

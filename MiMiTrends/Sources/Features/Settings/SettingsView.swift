@@ -37,6 +37,9 @@ struct SettingsView: View {
                 ScannerSettingsView()
             case .rapidMoves:
                 RadarScanSettingsView()
+            case .chartLinks:
+                Form { ChartSitePicker() }
+                    .formStyle(.grouped)
             case .providers:
                 SourceCredentialsView()
             case .currency:
@@ -52,7 +55,7 @@ struct SettingsView: View {
 }
 
 private enum SettingsSection: String, CaseIterable, Identifiable {
-    case scanner, rapidMoves, providers, currency, appearance, tableColors
+    case scanner, rapidMoves, chartLinks, providers, currency, appearance, tableColors
 
     var id: String { rawValue }
 
@@ -60,6 +63,7 @@ private enum SettingsSection: String, CaseIterable, Identifiable {
         switch self {
         case .scanner: "Scanner"
         case .rapidMoves: "Rapid moves"
+        case .chartLinks: "Chart links"
         case .providers: "Market data providers"
         case .currency: "Currency"
         case .appearance: "Appearance"
@@ -71,10 +75,29 @@ private enum SettingsSection: String, CaseIterable, Identifiable {
         switch self {
         case .scanner: "line.3.horizontal.decrease.circle"
         case .rapidMoves: "waveform.path.ecg"
+        case .chartLinks: "globe"
         case .providers: "antenna.radiowaves.left.and.right"
         case .currency: "eurosign.circle"
         case .appearance: "paintpalette"
         case .tableColors: "tablecells"
+        }
+    }
+}
+
+struct ChartSitePicker: View {
+    @AppStorage(RadarChartProvider.preferenceKey) private var chartProvider = RadarChartProvider.yahoo
+
+    var body: some View {
+        SettingsGroup(title: "Instrument chart links", compact: true) {
+            Picker("Default chart site", selection: $chartProvider) {
+                ForEach(RadarChartProvider.allCases) { provider in
+                    Text(provider.rawValue).tag(provider)
+                }
+            }
+            .pickerStyle(.menu)
+            Text("Radar and Candidates show this site first in the context menu. Choose Other Chart Sites for a single visit. Lang & Schwarz and Tradegate BSX require an ISIN and may show a different trading venue.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
         }
     }
 }
