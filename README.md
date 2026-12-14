@@ -1,6 +1,8 @@
 # mimiTrends-iOS
 
 **macOS download:** [Latest release and notarized DMG](https://github.com/senatov/mimiTrendsIOS/releases/latest) · [All releases](https://github.com/senatov/mimiTrendsIOS/releases). Open the latest release and expand **Assets** to find the DMG. The Mac build requires macOS 27 or newer; the iPad App Store build is not published yet.
+**Chart shortcuts:** [Choose a chart site or refresh the chart in Radar](Docs/ChartLinks.md). Right-click a signal on Mac or touch and hold it on iPad. Set the default under **Settings → Chart links**.
+
 
 This repository is the starting point for a native MiMiTrends application. iPadOS 27 is the primary development target; macOS 27 is an optional destination. The iOS app still supports iPhone. The existing Kotlin/JavaFX desktop application remains in the separate `mimiTrends` repository.
 
