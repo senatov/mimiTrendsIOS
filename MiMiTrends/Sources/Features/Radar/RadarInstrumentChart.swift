@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Keeps quote signals and primary-listing candles separate while making candles the default.
+/// Keeps quote signals and primary-listing candles separate and opens quote signals on their own venue.
 struct RadarInstrumentChart: View {
     let symbol: String
     let companyName: String
@@ -16,7 +16,7 @@ struct RadarInstrumentChart: View {
     @State private var retryID = 0
     @State private var resolvedSymbol: String?
     @State private var resolutionError: String?
-    @State private var showingQuotes = false
+    @State private var showingQuotes = true
     @State private var showingSignalFocus = true
     @AppStorage("chart.range.v1") private var rangeRaw = RadarChartRange.oneDay.rawValue
 
@@ -71,10 +71,10 @@ struct RadarInstrumentChart: View {
                     ProgressView("Finding the candle listing…").frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
-            .task(id: "\(symbol)|\(providersReady)|\(yahooEnabled)|\(providerRevision)|\(retryID)") {
+            .task(id: "\(showingQuotes)|\(symbol)|\(providersReady)|\(yahooEnabled)|\(providerRevision)|\(retryID)") {
                 resolvedSymbol = nil
                 resolutionError = nil
-                guard providersReady, yahooEnabled else { return }
+                guard !showingQuotes, providersReady, yahooEnabled else { return }
                 do {
                     let result = try await LSChartInstrumentResolver.shared.resolve(symbol)
                     guard !Task.isCancelled else { return }

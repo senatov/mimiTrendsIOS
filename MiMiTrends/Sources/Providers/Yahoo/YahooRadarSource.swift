@@ -101,7 +101,7 @@ struct YahooRadarSource: Sendable {
             let detail = "Yahoo identifies \(providerSymbol ?? "no exact symbol"); \(name ?? "company name unavailable"); currency \(currency ?? "unknown"); \(exchange ?? "exchange unknown"); usable minute bars \(usableBars)."
             return YahooSymbolEvidence(symbol: providerSymbol ?? symbol,
                                        found: providerSymbol?.caseInsensitiveCompare(symbol) == .orderedSame, name: name,
-                                       currency: currency, exchange: exchange, detail: detail)
+                                       currency: currency, exchange: exchange, detail: detail, usableBars: usableBars)
         } catch {
             return YahooSymbolEvidence(symbol: symbol, found: false, name: nil, currency: nil,
                                       exchange: nil, detail: MarketRadarErrorDescription.message(error, provider: "Yahoo diagnostic"))

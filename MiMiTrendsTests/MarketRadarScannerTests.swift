@@ -2,6 +2,13 @@ import XCTest
 @testable import MiMiTrends
 
 final class MarketRadarScannerTests: XCTestCase {
+    func testCachedEmptyOpeningChartExpiresAfterFiveMinutes() {
+        let cached = YahooSymbolResolution(symbol: "AMD.DE", summary: "",
+            providerEvidence: ["Yahoo: Yahoo identifies AMD.DE; XETRA; usable minute bars 0."],
+            checkedAtMillis: 1_000, retryAfterMillis: 86_401_000)
+        XCTAssertEqual(cached.effectiveRetryMillis, 301_000)
+    }
+
     func testInterleavesDistinctSymbolsFromBothDiscoverySources() {
         XCTAssertEqual(
             MarketRadarScanner.interleave(["AAPL", "MSFT", "NVDA"], ["NVDA", "TSLA", "AMD"], limit: 5),

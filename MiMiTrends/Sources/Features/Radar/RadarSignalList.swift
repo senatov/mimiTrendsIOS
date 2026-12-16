@@ -41,7 +41,7 @@ struct RadarSignalList: View {
         signals.filter { $0.dataStatus == RadarGermanWatchCandidates.dataStatus }.count
     }
     private var germanCount: Int {
-        signals.filter { MarketCandidateFilter.isGermanSymbol($0.symbol) }.count
+        signals.filter { RadarCompanyMetadata.listingCountry(for: $0.symbol) == "DE" }.count
     }
 
     private var sortedSignals: [ScanResult] {
@@ -57,8 +57,8 @@ struct RadarSignalList: View {
                 comparison = left.windowChangePercent == right.windowChangePercent ? .orderedSame
                     : left.windowChangePercent < right.windowChangePercent ? .orderedAscending : .orderedDescending
             case .window:
-                let lhs = Int(left.signalWindowLabel.prefix { $0.isNumber }) ?? 0
-                let rhs = Int(right.signalWindowLabel.prefix { $0.isNumber }) ?? 0
+                let lhs = left.signalWindowLabel == "1D" ? 1_440 : Int(left.signalWindowLabel.prefix { $0.isNumber }) ?? 0
+                let rhs = right.signalWindowLabel == "1D" ? 1_440 : Int(right.signalWindowLabel.prefix { $0.isNumber }) ?? 0
                 comparison = lhs == rhs ? .orderedSame : lhs < rhs ? .orderedAscending : .orderedDescending
             case .price:
                 let lhs = currencyRates?.convert(left.price, from: left.priceCurrency ?? "USD", to: displayCurrency)
@@ -108,7 +108,7 @@ struct RadarSignalList: View {
             if let errorMessage {
                 Text(errorMessage).font(.footnote).foregroundStyle(.red)
             }
-            if isHistoryLoading {
+            if isHistoryLoading && signals.isEmpty {
                 RadarWarmupOverlay()
             } else if signals.isEmpty {
                 VStack {
@@ -117,7 +117,7 @@ struct RadarSignalList: View {
                         RadarActivityBanner(activity: activity)
                             .frame(maxWidth: 440)
                     }
-                    Text("Waiting for a confirmed rise or drop in minute candles")
+                    Text("Waiting for price movements")
                         .font(.title2.weight(.light))
                         .foregroundStyle(TrendsColors.ink)
                         .multilineTextAlignment(.center)
@@ -195,7 +195,7 @@ struct RadarSignalList: View {
     }
 
     private var radarTitle: some View {
-        Label("CANDLE RADAR", systemImage: "dot.radiowaves.left.and.right")
+        Label("MARKET RADAR", systemImage: "dot.radiowaves.left.and.right")
             .font(.system(.subheadline, design: .monospaced).weight(.bold))
             .tracking(0.7)
             .foregroundStyle(.primary)

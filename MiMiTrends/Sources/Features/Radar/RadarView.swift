@@ -18,7 +18,7 @@ struct RadarView: View {
     @State private var hasLoadedHistory = false
     @State var companyMetadata: [String: RadarCompanyMetadata] = [:]
     @State var companyMetadataService = RadarCompanyMetadataService()
-    @State private var selectedSignal: ScanResult?
+    @State var selectedSignal: ScanResult?
     @State private var historyError: String?
     @State var chartRefreshID = 0
     @State var lsCandidatePool = LSCandidatePool()
@@ -120,17 +120,22 @@ struct RadarView: View {
     }
 
     var visibleSignals: [ScanResult] {
-        RadarSignalSelection.withGermanReserve(
+        let limit = min(max(maxResults, 5), 100)
+        let history = RadarSignalSelection.withGermanReserve(
             recentSignals.filter {
                 isEligibleSignal($0)
             },
             watch: germanWatchCandidates.filter { verifiedEIXSymbols.contains($0.symbol) },
-            limit: min(max(maxResults, 5), 100),
+            limit: limit,
             instrumentISINs: historyInstrumentISINs
         )
+        return RadarSignalSelection.includingLiveQuotes(lsStatus?.quoteMoves ?? [], history: history, limit: limit)
     }
 
     private func isEligibleSignal(_ signal: ScanResult) -> Bool {
+        if signal.symbol.hasPrefix("LS:") {
+            return lsStatus?.quoteMoves.contains { $0.symbol == signal.symbol } == true
+        }
         if marketCycle?.purchaseSymbols.contains(signal.symbol) == true { return true }
         return RadarSignalSelection.hasVerifiedOrigin(signal, currentSymbols: verifiedEIXSymbols)
     }
@@ -171,7 +176,7 @@ struct RadarView: View {
     }
 
     private var emptyRadarMessage: String {
-        "Waiting for fresh candle movements from Yahoo."
+        "Fresh quotes and candles appear here when they meet the scan thresholds."
     }
 
     private func signalList(compact: Bool, width: CGFloat) -> some View {
@@ -197,7 +202,7 @@ struct RadarView: View {
             }
         )
         .overlay {
-            if !isHistoryLoading && marketCycle == nil {
+            if !isHistoryLoading && marketCycle == nil && visibleSignals.isEmpty {
                 RadarActivityBanner(activity: .loadingRankings(previousCount: nil))
                     .padding()
                     .allowsHitTesting(false)
@@ -271,7 +276,7 @@ struct RadarView: View {
             germanWatchCandidates = watch
             let visible = visibleSignals
             let watchCount = visible.filter { $0.dataStatus == RadarGermanWatchCandidates.dataStatus }.count
-            let germanCount = visible.filter { MarketCandidateFilter.isGermanSymbol($0.symbol) }.count
+            let germanCount = visible.filter { RadarCompanyMetadata.listingCountry(for: $0.symbol) == "DE" }.count
             AppDiagnostics.shared.record(.info, "Radar", "history-loaded",
                 "signals=\(visible.count - watchCount) german=\(germanCount) watch=\(watchCount)")
             historyError = nil

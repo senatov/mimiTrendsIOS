@@ -9,7 +9,7 @@ struct LSCandidateStatus: Sendable {
     let quoteMoves: [ScanResult]
 
     func freshCount(atMillis now: Int64) -> Int {
-        quotes.filter { now - $0.observedAtMillis >= -30 && now - $0.observedAtMillis <= 600_000 }.count
+        quotes.filter { now - $0.observedAtMillis >= -30_000 && now - $0.observedAtMillis <= 600_000 }.count
     }
 }
 
@@ -55,18 +55,24 @@ actor LSCandidatePool {
             _ = try await store.record(changed.map(MarketQuoteRecord.init), nowMillis: storageTime)
             for quote in changed { lastStoredQuotes[quote.identifier] = quote }
             let eurIDs = Set(loaded.filter { $0.sourceCurrency == "EUR" }.map(\.identifier))
-            let observations = try await store.loadLS(sinceMillis: storageTime - 30 * 60_000)
+            let observations = try await store.loadLS(sinceMillis: storageTime - 31 * 60_000)
             let grouped = Dictionary(grouping: observations.filter { eurIDs.contains($0.instrumentID) }, by: \.instrumentID)
             let settings = RadarScanPreferencesStore.load()
-            quoteMoves = grouped.values.compactMap {
+            let shortMoves = grouped.values.compactMap {
                 LSQuoteMoveDetector.detect($0, nowMillis: storageTime, settings: settings)
             }.sorted { abs($0.windowChangePercent) > abs($1.windowChangePercent) }
+            let active = Set(shortMoves.map(\.symbol))
+            let daily = loaded.compactMap {
+                LSQuoteMoveDetector.dailyRise($0, nowMillis: storageTime, settings: settings)
+            }.filter { !active.contains($0.symbol) }.sorted { $0.windowChangePercent > $1.windowChangePercent }
+            quoteMoves = shortMoves + daily
             AppDiagnostics.shared.record(.info, "LangSchwarz", "quote-history-updated",
-                                         "quotes=\(loaded.count) storedSamples=\(changed.count) candleSignals=false")
+                                         "quotes=\(loaded.count) storedSamples=\(changed.count) shortMoves=\(shortMoves.count) dailyRises=\(daily.count)")
             quotes = loaded
-            lastSuccessAtMillis = Int64(Date().timeIntervalSince1970 * 1_000)
+            let completed = Int64(Date().timeIntervalSince1970 * 1_000)
+            lastSuccessAtMillis = completed
             lastAttemptSucceeded = true
-            nextAttemptAtMillis = lastSuccessAtMillis! + 30_000
+            nextAttemptAtMillis = completed + 30_000
             AppDiagnostics.shared.record(.info, "LangSchwarz", "refresh-success",
                                          "quotes=\(loaded.count)")
         } catch LangSchwarzQuoteError.noFreshQuotes {

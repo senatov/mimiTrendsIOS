@@ -1,6 +1,13 @@
 import Foundation
 
 enum RadarSignalSelection {
+    static func includingLiveQuotes(_ quotes: [ScanResult], history: [ScanResult], limit: Int) -> [ScanResult] {
+        let capacity = max(0, limit)
+        let reserved = min(quotes.count, (capacity + 1) / 2)
+        let saved = history.prefix(capacity - reserved)
+        return Array(quotes.prefix(capacity - saved.count)) + saved
+    }
+
     static func hasVerifiedOrigin(_ signal: ScanResult, currentSymbols: Set<String>) -> Bool {
         currentSymbols.contains(signal.symbol) ||
             signal.dataStatus == YahooCandleSignalPipeline.preMarketPriceStatus ||

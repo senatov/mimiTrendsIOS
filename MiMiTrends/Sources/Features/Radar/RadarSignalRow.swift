@@ -65,7 +65,7 @@ struct RadarSignalRow: View {
             }
             HStack(spacing: 8) {
                 eventBadge
-                eventSparkline
+                if !isLSQuote { eventSparkline }
                 Spacer(minLength: 4)
                 movement
                 windowText
@@ -89,8 +89,7 @@ struct RadarSignalRow: View {
                     eventBadge
                         .onTapGesture(perform: onSelect)
                     Spacer(minLength: 4)
-                    eventSparkline
-                        .onTapGesture(perform: onSelect)
+                    if !isLSQuote { eventSparkline.onTapGesture(perform: onSelect) }
                     Button {
                         onShowCoverage(RadarCoverageRequest(symbol: signal.symbol, companyName: companyName))
                     } label: {
@@ -198,7 +197,14 @@ struct RadarSignalRow: View {
         return signal.isRetained ? "\(label) · RECENT" : label
     }
 
+    private var isLSQuote: Bool { signal.symbol.hasPrefix("LS:") }
+
     private var eventExplanation: String {
+        if isLSQuote {
+            return signal.signalWindowLabel == "1D"
+                ? "Daily midpoint change reported by Lang & Schwarz. Trade volume is unavailable."
+                : "Lang & Schwarz bid/ask movement over \(signal.signalWindowLabel). Trade volume is unavailable."
+        }
         if signal.signalSource == MultiHourRiseDetector.source {
             let anchor = signal.signalPrice.formatted(.number.precision(.fractionLength(2)))
             let close = signal.price.formatted(.number.precision(.fractionLength(2)))

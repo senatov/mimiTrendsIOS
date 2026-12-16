@@ -79,7 +79,6 @@ enum MarketRadarErrorDescription {
         return "The request to \(provider) failed (\(String(describing: type(of: error)))). Check the network and retry; Radar retries automatically."
     }
 }
-import Foundation
 
 struct YahooSymbolEvidence: Sendable {
     let symbol: String
@@ -88,6 +87,7 @@ struct YahooSymbolEvidence: Sendable {
     let currency: String?
     let exchange: String?
     let detail: String
+    var usableBars: Int? = nil
 }
 
 struct YahooSymbolResolution: Codable, Sendable {
@@ -96,6 +96,15 @@ struct YahooSymbolResolution: Codable, Sendable {
     let providerEvidence: [String]
     let checkedAtMillis: Int64
     let retryAfterMillis: Int64
+    static let missingBarsRetryMillis: Int64 = 5 * 60_000
+
+    var effectiveRetryMillis: Int64 {
+        // Older versions cached recognized listings with empty opening charts for a day.
+        if providerEvidence.contains(where: { $0.hasSuffix("usable minute bars 0.") }) {
+            return min(retryAfterMillis, checkedAtMillis + Self.missingBarsRetryMillis)
+        }
+        return retryAfterMillis
+    }
 }
 
 actor YahooSymbolResolutionStore {
@@ -114,7 +123,7 @@ actor YahooSymbolResolutionStore {
     }
 
     func skippedSymbols(nowMillis: Int64 = Int64(Date().timeIntervalSince1970 * 1_000)) -> Set<String> {
-        Set(resolutions.values.filter { $0.retryAfterMillis > nowMillis }.map(\.symbol))
+        Set(resolutions.values.filter { $0.effectiveRetryMillis > nowMillis }.map(\.symbol))
     }
 
     func save(_ resolution: YahooSymbolResolution) {
@@ -138,7 +147,10 @@ struct YahooSymbolDiagnosisService: Sendable {
 
         let summary: String
         let retryDelay: Int64
-        if yahoo.found {
+        if yahoo.found && yahoo.usableBars == 0 {
+            summary = "Yahoo recognizes \(symbol) but has no minute bars yet. Rechecking in 5 minutes."
+            retryDelay = YahooSymbolResolution.missingBarsRetryMillis
+        } else if yahoo.found {
             summary = "Auto-check confirms Yahoo recognizes \(symbol), but its minute response did not match Radar's expected format. Rechecking in 24 hours."
             retryDelay = 24 * 60 * 60 * 1_000
         } else {
