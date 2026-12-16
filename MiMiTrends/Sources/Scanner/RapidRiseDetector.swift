@@ -1,5 +1,5 @@
 struct RapidRiseSettings: Sendable {
-    var risePercent = RadarScanThresholdDefaults.sharpReboundPercent
+    var risePercent = 0.8
     var riseWindowMinutes: Int64 = 5
     var minimumPrice = 5.0
     var minimumTurnover = 250_000.0

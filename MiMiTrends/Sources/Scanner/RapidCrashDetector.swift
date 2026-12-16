@@ -1,5 +1,6 @@
 struct RapidCrashSettings: Sendable {
-    var crashPercent = RadarScanThresholdDefaults.shortDropPercent
+    // This standalone rule measures a multi-minute drop, unlike the one-minute body filter.
+    var crashPercent = 0.8
     var crashWindowMinutes: Int64 = 5
     var sustainedCrashPercent = RadarScanThresholdDefaults.sustainedDropPercent
     var sustainedCrashWindowMinutes: Int64 = 15

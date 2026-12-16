@@ -7,13 +7,13 @@ final class RadarScanPreferencesTests: XCTestCase {
         let defaults = UserDefaults(suiteName: "RadarScanPreferencesTests.\(UUID().uuidString)")!
         let settings = RadarScanPreferencesStore.load(from: defaults)
 
-        XCTAssertEqual(settings.crashPercent, 0.8)
+        XCTAssertEqual(settings.crashPercent, 0.2)
         XCTAssertEqual(settings.sustainedCrashPercent, 2.0)
-        XCTAssertEqual(settings.risePercent, 0.8)
-        XCTAssertEqual(settings.sustainedMovePercent, 1.2)
-        XCTAssertEqual(settings.sustainedMoveWindowMinutes, 120)
+        XCTAssertEqual(settings.risePercent, 0.2)
+        XCTAssertEqual(settings.sustainedMovePercent, 0.7)
+        XCTAssertEqual(settings.sustainedMoveWindowMinutes, 60)
         XCTAssertEqual(settings.smoothRiseMaximumPullbackPercent, 0.75)
-        XCTAssertEqual(settings.sustainedMoveMinimumTurnover, 50_000_000)
+        XCTAssertEqual(settings.sustainedMoveMinimumTurnover, 10_000_000)
     }
 
     func testLegacyRapidDropDefaultsMigrateAndKeepOtherPreferences() throws {
@@ -28,7 +28,7 @@ final class RadarScanPreferencesTests: XCTestCase {
 
         let restored = RadarScanPreferencesStore.load(from: defaults)
 
-        XCTAssertEqual(restored.crashPercent, 0.8)
+        XCTAssertEqual(restored.crashPercent, 0.2)
         XCTAssertEqual(restored.sustainedCrashPercent, 2.0)
         XCTAssertEqual(restored.risePercent, 1.25)
         XCTAssertEqual(RadarScanPreferencesStore.load(from: defaults), restored)
@@ -49,12 +49,29 @@ final class RadarScanPreferencesTests: XCTestCase {
         defaults.set(true, forKey: "radar.scanPreferences.rapidDropDefaultsMigrated.v1")
 
         let migrated = RadarScanPreferencesStore.load(from: defaults)
-        XCTAssertEqual(migrated.crashPercent, 0.8)
+        XCTAssertEqual(migrated.crashPercent, 0.2)
         XCTAssertEqual(migrated.sustainedCrashPercent, 2.0)
-        XCTAssertEqual(migrated.risePercent, 0.8)
-        XCTAssertEqual(migrated.sustainedMovePercent, 1.2)
-        XCTAssertEqual(migrated.sustainedMoveWindowMinutes, 120)
+        XCTAssertEqual(migrated.risePercent, 0.2)
+        XCTAssertEqual(migrated.sustainedMovePercent, 0.7)
+        XCTAssertEqual(migrated.sustainedMoveWindowMinutes, 60)
         XCTAssertEqual(migrated.minimumPrice, 12)
+    }
+
+    func testAdaptiveMigrationPreservesCustomTrendAndNewEdits() throws {
+        let suite = "RadarScanPreferencesTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var previous = RadarScanPreferences()
+        previous.crashPercent = 0.4
+        previous.risePercent = 0.8
+        previous.sustainedMovePercent = 1.3
+        previous.sustainedMoveWindowMinutes = 120
+        defaults.set(try JSONEncoder().encode(previous), forKey: RadarScanPreferencesStore.key)
+        var expected = previous
+        expected.risePercent = 0.2
+        XCTAssertEqual(RadarScanPreferencesStore.load(from: defaults), expected)
+        try RadarScanPreferencesStore.save(previous, to: defaults)
+        XCTAssertEqual(RadarScanPreferencesStore.load(from: defaults), previous)
     }
 
     func testSettingsRoundTripAndBounds() throws {
@@ -86,7 +103,7 @@ final class RadarScanPreferencesTests: XCTestCase {
         defaults.set(true, forKey: "radar.scanPreferences.rapidDropDefaultsMigrated.v1")
         defaults.set(true, forKey: "radar.scanPreferences.movementProfileMigrated.v1")
         let migrated = RadarScanPreferencesStore.load(from: defaults)
-        XCTAssertEqual(migrated.crashPercent, 0.8)
+        XCTAssertEqual(migrated.crashPercent, 0.2)
         XCTAssertEqual(migrated.sustainedCrashPercent, 2.0)
         XCTAssertEqual(migrated.risePercent, 1.4)
         XCTAssertEqual(RadarScanPreferencesStore.load(from: defaults), migrated)

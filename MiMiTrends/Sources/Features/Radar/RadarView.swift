@@ -2,7 +2,7 @@ import SwiftUI
 
 struct RadarView: View {
     @Environment(\.scenePhase) var scenePhase
-    @AppStorage("radar.historyLimit.v1") private var maxResults = 30
+    @AppStorage("radar.historyLimit.v1") private var maxResults = 15
     @AppStorage("radar.historyAgeHours.v1") private var maxAgeHours = 2
     @AppStorage("display.currency.v1") var displayCurrency = "EUR"
     @AppStorage("provider.configurationRevision.v1") var providerConfigurationRevision = 0
@@ -10,6 +10,7 @@ struct RadarView: View {
     @Binding var workspace: String
     let onManageWatchlist: () -> Void
     let onOpenProviderSettings: () -> Void
+    @State private var watchRows: [ScanResult] = []
     @State var recentSignals: [ScanResult] = []
     @State var verifiedEIXSymbols: Set<String> = []
     @State private var historyInstrumentISINs: [String: String] = [:]
@@ -119,11 +120,12 @@ struct RadarView: View {
     }
 
     var visibleSignals: [ScanResult] {
-        let limit = min(max(maxResults, 5), 100)
-        return Array(recentSignals.filter(isEligibleSignal).prefix(limit))
+        RadarSignalSelection.shortlist(confirmed: recentSignals, watch: watchRows,
+            quotes: lsStatus?.quoteMoves ?? [], limit: maxResults, identities: historyInstrumentISINs)
     }
 
     private func isEligibleSignal(_ signal: ScanResult) -> Bool {
+        if RadarWatchCandidates.isWatch(signal) { return visibleSignals.contains { $0.symbol == signal.symbol } }
         guard StatisticalCandleDetector.sources.contains(signal.signalSource) else { return false }
         if marketCycle?.purchaseSymbols.contains(signal.symbol) == true { return true }
         return RadarSignalSelection.hasVerifiedOrigin(signal, currentSymbols: verifiedEIXSymbols)
@@ -215,7 +217,8 @@ struct RadarView: View {
             let purchaseSymbols = marketCycle?.purchaseSymbols ?? []
             let knownISINs = (marketCycle?.instrumentISINs ?? [:])
                 .merging(historyInstrumentISINs, uniquingKeysWith: { current, _ in current })
-            let (loaded, identities) = try await Task.detached(priority: .userInitiated) {
+            let candidates = Set(marketCycle?.candidates.map(\.symbol) ?? [])
+            let (loaded, watch, identities) = try await Task.detached(priority: .userInitiated) {
                 let store = try MarketSignalStore(url: MarketSignalStore.defaultURL())
                 let latest = try await store.loadRecent(limit: 500)
                 let german = try await store.loadRecentGerman(limit: 100, sinceEpochMillis: cutoff)
@@ -248,24 +251,29 @@ struct RadarView: View {
                     latestBars: latestBars, instrumentISINs: identities,
                     nowMillis: Int64(now.timeIntervalSince1970 * 1_000)
                 )
-                return (confirmed, identities)
+                let fresh = await RadarWatchCandidates.load(symbols: candidates, now: now, settings: preferences)
+                let watch = RadarWatchCandidates.withSavedWatches(fresh, now: now,
+                    minimumPrice: preferences.minimumPrice, identities: identities)
+                return (confirmed, watch, identities)
             }.value
             guard generation == historyRefreshGeneration, !Task.isCancelled else { return }
             historyInstrumentISINs = identities
             recentSignals = loaded
+            watchRows = watch
             let visible = visibleSignals
+            let savedCount = visible.filter { $0.isSavedWatch == true }.count
             let germanCount = visible.filter { RadarCompanyMetadata.listingCountry(for: $0.symbol) == "DE" }.count
             AppDiagnostics.shared.record(.info, "Radar", "history-loaded",
-                "signals=\(visible.count) german=\(germanCount)")
+                "signals=\(min(loaded.count, visible.count)) watch=\(visible.count - min(loaded.count, visible.count)) saved=\(savedCount) german=\(germanCount)")
             historyError = nil
             if let selectedSignal {
                 self.selectedSignal = visible.first(where: {
                     $0.symbol == selectedSignal.symbol &&
-                    $0.signalSource == selectedSignal.signalSource &&
-                    $0.signalEpochMillis == selectedSignal.signalEpochMillis
+                    (RadarWatchCandidates.isWatch(selectedSignal) || ($0.signalSource == selectedSignal.signalSource &&
+                    $0.signalEpochMillis == selectedSignal.signalEpochMillis))
                 })
             }
-            if selectNewest, let latest = visible.first {
+            if selectNewest, let latest = loaded.first {
                 selectedSignal = latest
                 symbol = latest.symbol
             } else if selectedSignal == nil {

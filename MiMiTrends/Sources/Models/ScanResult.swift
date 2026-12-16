@@ -37,6 +37,7 @@ struct ScanResult: Codable, Equatable, Sendable {
     let anchorCandle: MinuteBar?
     let eventCandle: MinuteBar?
     let recentTurnover: Double?
+    var isSavedWatch: Bool?
     var instrumentISIN: String?
     var currentPrice: Double?
     var currentPriceSource: String?

@@ -162,7 +162,7 @@ enum StatisticalCandleDetector {
             let extremes = sample.filter { abs($0.close / $0.open - 1) >= abs(change) }.count
             let tail = Double(extremes + 1) / Double(sample.count + 1)
             let medianVolume = sample.map(\.volume).sorted()[sample.count / 2]
-            guard tail <= 0.005, bar.volume >= 1.5 * medianVolume else { continue }
+            guard tail <= 0.02, bar.volume >= 1.25 * medianVolume else { continue }
             return MarketSignalFactory.make(symbol: bar.symbol, bars: current, start: bar, end: bar,
                 eventBarCount: 1, changePercent: change * 100, source: change > 0 ? up : down,
                 displayPrice: bar.close, nowEpochSeconds: now, anomalyScore: 100 * (1 - tail),
@@ -189,7 +189,7 @@ enum StatisticalCandleDetector {
               moves.count * 300 >= Int(last.minuteEpochSeconds - first.minuteEpochSeconds) * 4 / 5 else { return false }
         let noise = (history.reduce(0.0) { $0 + $1 * $1 } / Double(history.count)).squareRoot()
         let gain = log(last.close / first.close)
-        guard gain > 0, gain >= 3 * noise * Double(moves.count).squareRoot(),
+        guard gain > 0, gain >= 2.5 * noise * Double(moves.count).squareRoot(),
               moves.filter({ $0 > 0 }).count * 3 >= 2 * moves.count,
               moves.allSatisfy({ $0 <= gain * 0.35 }) else { return false }
         let half = moves.count / 2

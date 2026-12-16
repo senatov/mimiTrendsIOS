@@ -54,7 +54,7 @@ struct RadarScanSettingsView: View {
 
     private var riseGroup: some View {
         section("Sharp rises") {
-            Text("A completed one-minute candle must rank in the top 0.5% by absolute body return and reach 1.5 times the median volume. The quote window applies to L&S in Sources.")
+            Text("A completed one-minute candle must rank in the top 2% by absolute body return and reach 1.25 times the median volume. The quote window applies to L&S in Sources.")
                 .font(.body.weight(.light))
                 .foregroundStyle(TrendsColors.supportingInk)
             doubleRow("Minimum rise", value: $draft.risePercent, range: 0.05...20, step: 0.05, unit: "%")

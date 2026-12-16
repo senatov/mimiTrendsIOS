@@ -7,7 +7,7 @@ final class SustainedMoveDetectorTests: XCTestCase {
         let bars = prices("AAPL", now: now, volume: 20_000) { 100 + Double($0) * 0.015 }
 
         let signal = try XCTUnwrap(SmoothRiseDetector.detect(
-            symbol: "AAPL", bars: bars, nowEpochSeconds: now
+            symbol: "AAPL", bars: bars, nowEpochSeconds: now, settings: SmoothRiseSettings(windowMinutes: 120)
         ))
         XCTAssertEqual(signal.signalSource, "Smooth rise")
         XCTAssertEqual(signal.anomalyScore, 90)

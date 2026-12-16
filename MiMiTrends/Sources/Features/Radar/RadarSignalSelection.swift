@@ -1,6 +1,30 @@
 import Foundation
 
 enum RadarSignalSelection {
+    static func shortlist(confirmed: [ScanResult], watch: [ScanResult], quotes: [ScanResult],
+                          limit: Int, identities: [String: String]) -> [ScanResult] {
+        let capacity = min(15, max(3, limit))
+        var seen = Set<String>()
+        var result: [ScanResult] = []
+        // Keep live observations ahead of delayed Xetra watches, regardless of arrival order.
+        let fresh = watch.filter { $0.isSavedWatch != true }
+        let live = fresh.filter { !MarketCandidateFilter.isGermanSymbol($0.symbol) }
+        let delayed = fresh.filter { MarketCandidateFilter.isGermanSymbol($0.symbol) }
+        let saved = watch.filter { $0.isSavedWatch == true }
+        func score(_ row: ScanResult) -> Double {
+            row.dataStatus == "QUOTE_NO_VOLUME" ? abs(row.windowChangePercent) : row.anomalyScore
+        }
+        let ranked = (live + quotes).sorted {
+            if score($0) == score($1) { return $0.symbol < $1.symbol }
+            return score($0) > score($1)
+        }
+        for row in confirmed + ranked + delayed + saved {
+            if result.count >= capacity || (RadarWatchCandidates.isWatch(row) && result.count >= 3) { break }
+            if seen.insert(instrumentKey(row, identities: identities)).inserted { result.append(row) }
+        }
+        return result
+    }
+
     static func hasVerifiedOrigin(_ signal: ScanResult, currentSymbols: Set<String>) -> Bool {
         currentSymbols.contains(signal.symbol) ||
             signal.dataStatus == YahooCandleSignalPipeline.preMarketPriceStatus ||
@@ -148,68 +172,84 @@ enum RadarSignalSelection {
     }
 }
 
-enum RadarGermanWatchCandidates {
-    static let source = "German watch candidate"
-    static let dataStatus = "GERMAN_RELAXED_WATCH"
+enum RadarWatchCandidates {
+    static let source = "Watch candidate"
+    static let dataStatus = "RADAR_WATCH"
+
+    static func isWatch(_ signal: ScanResult) -> Bool {
+        signal.dataStatus == dataStatus || signal.dataStatus == "QUOTE_NO_VOLUME"
+    }
+
+    // Retain a small, separate watch snapshot. Never write these rows to signal history.
+    static func withSavedWatches(_ fresh: [ScanResult], now: Date, minimumPrice: Double,
+                                 identities: [String: String], defaults: UserDefaults = .standard) -> [ScanResult] {
+        let key = "radar.watchSnapshot.v1"
+        let data = defaults.data(forKey: key)
+        let previous = data.flatMap { try? JSONDecoder().decode([ScanResult].self, from: $0) } ?? []
+        let nowMillis = Int64(now.timeIntervalSince1970 * 1_000)
+        var seen = Set<String>()
+        var snapshot: [ScanResult] = []
+        for var row in fresh + previous {
+            guard row.dataStatus == dataStatus, row.price >= minimumPrice,
+                  (0...604_800_000).contains(nowMillis - row.signalEpochMillis),
+                  seen.insert(row.symbol).inserted else { continue }
+            row.instrumentISIN = identities[row.symbol] ?? row.instrumentISIN
+            row.isSavedWatch = true
+            snapshot.append(row)
+            if snapshot.count == 15 { break }
+        }
+        if snapshot != previous, let encoded = try? JSONEncoder().encode(snapshot) {
+            defaults.set(encoded, forKey: key)
+        }
+        let current = Set(fresh.map(\.symbol))
+        return fresh + snapshot.filter { !current.contains($0.symbol) }
+    }
 
     static func load(symbols: Set<String>, now: Date, settings: RadarScanPreferences) async -> [ScanResult] {
         guard !symbols.isEmpty, let store = try? MarketBarStore(url: MarketBarStore.defaultURL()) else { return [] }
-        let nowSeconds = Int64(now.timeIntervalSince1970)
-        let evaluationTime = RadarMarketDataPolicy.evaluationTime(symbol: "SAP.DE", now: nowSeconds)
-        var barsBySymbol: [String: [MinuteBar]] = [:]
-        for symbol in symbols.sorted() {
+        let seconds = Int64(now.timeIntervalSince1970)
+        var bars: [String: [MinuteBar]] = [:]
+        for symbol in symbols {
             if Task.isCancelled { return [] }
-            barsBySymbol[symbol] = try? await store.loadRecentMinuteBars(
-                symbol: symbol, fromEpochSeconds: evaluationTime - 15 * 60,
-                throughEpochSeconds: evaluationTime, limit: 30
-            )
+            let evaluation = RadarMarketDataPolicy.evaluationTime(symbol: symbol, now: seconds)
+            bars[symbol] = try? await store.loadRecentMinuteBars(symbol: symbol,
+                fromEpochSeconds: evaluation - 900, throughEpochSeconds: evaluation - 60, limit: 15)
         }
-        return select(barsBySymbol: barsBySymbol, now: now, settings: settings)
+        return select(barsBySymbol: bars, now: now, settings: settings)
     }
 
     static func select(barsBySymbol: [String: [MinuteBar]], now: Date,
                        settings: RadarScanPreferences) -> [ScanResult] {
-        let evaluationTime = RadarMarketDataPolicy.evaluationTime(
-            symbol: "SAP.DE", now: Int64(now.timeIntervalSince1970))
-        let windowMinutes = max(5, settings.crashWindowMinutes, settings.riseWindowMinutes)
-        let windowSeconds = Int64(windowMinutes * 60)
-        let available = barsBySymbol.compactMap { entry -> ScanResult? in
-            let (symbol, bars) = entry
-            guard MarketCandidateFilter.isGermanSymbol(symbol),
-                  let latest = bars.last(where: { $0.minuteEpochSeconds + 60 <= evaluationTime }),
-                  latest.isValid, latest.close >= settings.minimumPrice,
-                  latest.minuteEpochSeconds >= evaluationTime - 600,
-                  latest.volumeStatus == .reported, latest.volume > 0 else { return nil }
-            let anchors = bars.filter {
-                let span = latest.minuteEpochSeconds - $0.minuteEpochSeconds
-                return span >= 60 && span <= windowSeconds && $0.isValid &&
-                    $0.volumeStatus == .reported && $0.volume > 0 && $0.close > 0
-            }
-            guard let anchor = anchors.max(by: {
-                abs(latest.close / $0.close - 1) < abs(latest.close / $1.close - 1)
-            }) else { return nil }
-            let change = (latest.close / anchor.close - 1) * 100
+        let seconds = Int64(now.timeIntervalSince1970)
+        return barsBySymbol.compactMap { symbol, rows -> ScanResult? in
+            let evaluation = RadarMarketDataPolicy.evaluationTime(symbol: symbol, now: seconds)
+            let market: RadarTradingMarket = MarketCandidateFilter.isGermanSymbol(symbol) ? .germany : .unitedStates
+            let date = Date(timeIntervalSince1970: Double(evaluation))
+            guard let opening = market.sessionStart(at: date) else { return nil }
+            let regular = market.phase(at: date) == .regular
+            let bars = rows.filter {
+                $0.symbol == symbol && $0.isValid && $0.minuteEpochSeconds >= Int64(opening.timeIntervalSince1970)
+                    && $0.minuteEpochSeconds + 60 <= evaluation && (!regular || $0.volumeStatus == .reported)
+            }.sorted { $0.minuteEpochSeconds < $1.minuteEpochSeconds }
+            guard let end = bars.last, end.close >= settings.minimumPrice,
+                  evaluation - end.minuteEpochSeconds <= 300 else { return nil }
+            let window = bars.filter { $0.minuteEpochSeconds >= end.minuteEpochSeconds - 300 }
+            guard let start = window.first, end.minuteEpochSeconds - start.minuteEpochSeconds >= 180,
+                  !zip(window, window.dropFirst()).contains(where: { $1.minuteEpochSeconds - $0.minuteEpochSeconds > 120 })
+            else { return nil }
+            let change = (end.close / start.close - 1) * 100
             guard abs(change) > 0.0001 else { return nil }
-            let timestamp = latest.minuteEpochSeconds * 1_000
-            return ScanResult(symbol: symbol, price: latest.close, priceCurrency: "EUR",
-                anomalyScore: 0, priceAnomaly: nil, volumeAnomaly: nil, rangeAnomaly: nil,
-                relativeVolume: nil, candleBodyRatio: 0, windowChangePercent: change,
-                windowVolume: 0, sessionVolume: 0, sessionTurnover: 0, signalAgeMinutes: 0,
-                signalSource: source, updatedAtMillis: timestamp, dataStatus: dataStatus,
-                signalWindowLabel: "\(windowMinutes)m", signalPrice: anchor.close,
-                signalEpochMillis: timestamp,
-                entryQualityLabel: "Watch candidate · relaxed movement threshold",
-                entryQualityDetails: "Recent German candle movement; confirmed signal rules were not met.")
+            // Prefer directional moves to round trips of the same size.
+            let distance = zip(window, window.dropFirst()).reduce(0.0) { $0 + abs($1.1.close - $1.0.close) }
+            let efficiency = abs(end.close - start.close) / distance
+            let score = abs(change) * (0.5 + efficiency * 0.5)
+            return MarketSignalFactory.make(symbol: symbol, bars: bars, start: start, end: end,
+                eventBarCount: window.count, changePercent: change, source: source,
+                displayPrice: end.close, nowEpochSeconds: evaluation, anomalyScore: score,
+                dataStatus: dataStatus, observedAtEpochSeconds: seconds)
         }.sorted {
-            abs($0.windowChangePercent) == abs($1.windowChangePercent)
-                ? $0.signalEpochMillis > $1.signalEpochMillis
-                : abs($0.windowChangePercent) > abs($1.windowChangePercent)
+            if $0.anomalyScore != $1.anomalyScore { return $0.anomalyScore > $1.anomalyScore }
+            return $0.symbol < $1.symbol
         }
-        var threshold = min(settings.crashPercent, settings.risePercent)
-        while threshold > 0.01 && available.filter({ abs($0.windowChangePercent) >= threshold }).count < 3 {
-            threshold *= 0.75
-        }
-        if available.filter({ abs($0.windowChangePercent) >= threshold }).count < 3 { threshold = 0 }
-        return Array(available.filter { abs($0.windowChangePercent) >= threshold }.prefix(5))
     }
 }

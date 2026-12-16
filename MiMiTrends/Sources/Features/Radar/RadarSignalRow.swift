@@ -41,7 +41,7 @@ struct RadarSignalRow: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(companyName), \(signal.symbol)")
-        .accessibilityHint(isGermanWatch ? "Unconfirmed German watch candidate; open stock chart" : "Open stock chart")
+        .accessibilityHint(isWatch ? "Unconfirmed watch candidate. Open stock chart." : "Open stock chart")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(.default) { onSelect() }
         .radarChartMenu(symbol: signal.symbol, isin: instrumentISIN) {
@@ -65,7 +65,7 @@ struct RadarSignalRow: View {
             }
             HStack(spacing: 8) {
                 eventBadge
-                eventSparkline
+                if !signal.symbol.hasPrefix("LS:") { eventSparkline }
                 Spacer(minLength: 4)
                 movement
                 windowText
@@ -89,8 +89,7 @@ struct RadarSignalRow: View {
                     eventBadge
                         .onTapGesture(perform: onSelect)
                     Spacer(minLength: 4)
-                    eventSparkline
-                        .onTapGesture(perform: onSelect)
+                    if !signal.symbol.hasPrefix("LS:") { eventSparkline.onTapGesture(perform: onSelect) }
                     Button {
                         onShowCoverage(RadarCoverageRequest(symbol: signal.symbol, companyName: companyName))
                     } label: {
@@ -109,7 +108,7 @@ struct RadarSignalRow: View {
             .padding(.leading, 6)
             .padding(.trailing, 16)
             .frame(width: widths.event)
-            .background(isGermanWatch ? Color.blue.opacity(colorScheme == .dark ? 0.22 : 0.11) : .clear)
+            .background(isWatch ? Color.blue.opacity(colorScheme == .dark ? 0.22 : 0.11) : .clear)
             movement
                 .padding(.horizontal, 6)
                 .frame(width: widths.movement, alignment: .trailing)
@@ -137,7 +136,7 @@ struct RadarSignalRow: View {
     }
 
     @ViewBuilder private var dailyChanges: some View {
-        if !isGermanWatch && MarketCandidateFilter.supportsYahooBars(symbol: signal.symbol) {
+        if !isWatch && MarketCandidateFilter.supportsYahooBars(symbol: signal.symbol) {
             RadarDailyChangesView(signal: signal)
         }
     }
@@ -159,9 +158,9 @@ struct RadarSignalRow: View {
             .lineLimit(1)
             .padding(.horizontal, 5)
             .padding(.vertical, 2)
-            .background(isGermanWatch ? Color.blue.opacity(0.14) : eventColor.opacity(0.12),
+            .background(isWatch ? Color.blue.opacity(0.14) : eventColor.opacity(0.12),
                         in: RoundedRectangle(cornerRadius: 6))
-            .help(isGermanWatch ? "German watch candidate from a relaxed movement threshold; not a confirmed signal." : eventExplanation)
+            .help(isWatch ? "Recent price movement for observation only. Confirmation criteria were not met." : eventExplanation)
     }
 
     private var eventSparkline: some View {
@@ -223,12 +222,12 @@ struct RadarSignalRow: View {
     }
 
     private var eventColor: Color {
-        if isBouncing || isGermanWatch { return tableColor(.signalBodyText) }
+        if isBouncing || isWatch { return tableColor(.signalBodyText) }
         if signal.signalSource.lowercased() == "tradable corridor" { return tableColor(.signalActionAccent) }
         return signal.windowChangePercent < 0 ? tableColor(.fall) : tableColor(.rise)
     }
 
-    private var isGermanWatch: Bool { signal.dataStatus == RadarGermanWatchCandidates.dataStatus }
+    private var isWatch: Bool { RadarWatchCandidates.isWatch(signal) }
 
     private var backgroundColor: Color {
         if isRapidDrop && !isBouncing { return tableColor(.criticalRow) }
@@ -239,7 +238,18 @@ struct RadarSignalRow: View {
         Date(timeIntervalSince1970: TimeInterval(signal.signalEpochMillis) / 1_000)
     }
 
-    private var ageText: some View {
+    @ViewBuilder private var ageText: some View {
+        if signal.isSavedWatch == true {
+            Text(eventDate.formatted(.dateTime.day().month(.twoDigits).hour().minute()))
+                .font(.caption.monospacedDigit())
+                .lineLimit(1).minimumScaleFactor(0.65)
+                .help("Saved observation from \(eventDate.formatted()). No current confirmation.")
+        } else {
+            liveAge
+        }
+    }
+
+    private var liveAge: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let seconds = max(0, Int(context.date.timeIntervalSince(eventDate)))
             Text(String(format: "%02d:%02d", seconds / 60, seconds % 60))

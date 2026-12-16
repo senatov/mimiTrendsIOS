@@ -1,16 +1,16 @@
 import Foundation
 
 enum RadarScanThresholdDefaults {
-    static let shortDropPercent = 0.8
+    static let shortDropPercent = 0.2
     static let shortDropWindowMinutes = 5
     static let sustainedDropPercent = 2.0
     static let sustainedDropWindowMinutes = 15
     static let legacyShortDropPercent = 0.35
     static let legacySustainedDropPercent = 0.55
-    static let sharpReboundPercent = 0.8
+    static let sharpReboundPercent = 0.2
     static let sharpReboundWindowMinutes = 5
-    static let smoothRisePercent = 1.2
-    static let smoothRiseWindowMinutes = 120
+    static let smoothRisePercent = 0.7
+    static let smoothRiseWindowMinutes = 60
     static let smoothRiseMaximumPullbackPercent = 0.75
 }
 
@@ -25,7 +25,7 @@ struct RadarScanPreferences: Codable, Equatable, Sendable {
     var minimumTurnover = 250_000.0
     var sustainedMovePercent = RadarScanThresholdDefaults.smoothRisePercent
     var sustainedMoveWindowMinutes = RadarScanThresholdDefaults.smoothRiseWindowMinutes
-    var sustainedMoveMinimumTurnover = 50_000_000.0
+    var sustainedMoveMinimumTurnover = 10_000_000.0
     var smoothRiseMaximumPullbackPercent = RadarScanThresholdDefaults.smoothRiseMaximumPullbackPercent
 
     private enum CodingKeys: String, CodingKey {
@@ -77,7 +77,7 @@ struct RadarScanPreferences: Codable, Equatable, Sendable {
         )
         result.sustainedMoveWindowMinutes = sustainedMoveWindowMinutes.clamped(to: 30...360)
         result.sustainedMoveMinimumTurnover = Self.bounded(
-            sustainedMoveMinimumTurnover, 0...10_000_000_000, fallback: 50_000_000
+            sustainedMoveMinimumTurnover, 0...10_000_000_000, fallback: 10_000_000
         )
         result.smoothRiseMaximumPullbackPercent = Self.bounded(
             smoothRiseMaximumPullbackPercent, 0.1...5,

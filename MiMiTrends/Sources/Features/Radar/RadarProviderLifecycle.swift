@@ -48,7 +48,7 @@ extension RadarView {
                     $0.dataStatus == YahooCandleSignalPipeline.volumeValidatedStatus ||
                         $0.dataStatus == YahooCandleSignalPipeline.delayedVolumeValidatedStatus
                 }.map(\.symbol)
-                let displayed = visibleSignals.map(\.symbol)
+                let displayed = visibleSignals.filter { !RadarWatchCandidates.isWatch($0) }.map(\.symbol)
                 let retained = displayed.appendingUnique(savedSignals)
                 let discovered = try await marketScanner.scan(
                     enabledProviders: enabledProviders, retainedSymbols: retained)
@@ -57,12 +57,12 @@ extension RadarView {
                 let identitiesChanged = marketCycle?.instrumentISINs != discovered.instrumentISINs
                 if marketCycle == nil { marketCycle = discovered }
                 let scan = await marketScanner.scanCandles(discovered,
-                    enabled: enabledProviders.contains(.yahoo), prioritySymbol: chartSymbol,
+                    enabled: enabledProviders.contains(.yahoo), prioritySymbol: chartSymbol.hasPrefix("LS:") ? nil : chartSymbol,
                     retainedSymbols: displayed.isEmpty ? savedSignals : displayed)
                 guard !Task.isCancelled else { return }
                 marketCycle = scan.cycle
                 clearUnverifiedSelection()
-                if scan.recordedSignal || scan.recheckedSignal || identitiesChanged { await refreshSignals() }
+                if scan.recordedSignal || scan.recheckedSignal || identitiesChanged || visibleSignals.count < 3 { await refreshSignals() }
                 AppDiagnostics.shared.record(
                     .info, "Radar", "candidate-pool-ready",
                     "candidates=\(scan.cycle.candidates.count) checked=\(scan.cycle.progress.processed) usable=\(scan.cycle.progress.successful) tradingViewErrors=\(scan.cycle.tradingView.errors)"

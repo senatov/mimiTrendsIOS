@@ -29,8 +29,8 @@ final class RadarSignalSelectionTests: XCTestCase {
         let rise = event("NBIS", source: "Confirmed reversal", at: 180, change: 0.93)
         let drop = event("YDX.DE", source: "Rapid crash", at: 120, change: -1.26,
                          dataStatus: YahooCandleSignalPipeline.delayedVolumeValidatedStatus)
-        let watch = event("YDX.DE", source: RadarGermanWatchCandidates.source, at: 240,
-                          dataStatus: RadarGermanWatchCandidates.dataStatus)
+        let watch = event("YDX.DE", source: RadarWatchCandidates.source, at: 240,
+                          dataStatus: RadarWatchCandidates.dataStatus)
         let other = event("SAP.DE", source: "Rapid crash", at: 90)
         let identities = ["NBIS": "NL0009805522", "YDX.DE": "NL0009805522", "SAP.DE": "DE0007164600"]
 
@@ -104,8 +104,10 @@ final class RadarSignalSelectionTests: XCTestCase {
             event("MSFT", source: "Confirmed reversal", at: 280, change: 0.8, window: "5m")
         ]
 
+        var preferences = RadarScanPreferences()
+        preferences.crashPercent = 0.8
         let displayed = RadarSignalSelection.displayHistory(history, since: 0, limit: 10,
-                                                           nowMillis: 500_000)
+            preferences: preferences, nowMillis: 500_000)
 
         XCTAssertEqual(displayed.map(\.symbol), ["AAPL", "MSFT"])
     }
@@ -223,7 +225,7 @@ final class RadarSignalSelectionTests: XCTestCase {
         let tooShort = event("NOK", source: "Smooth rise", at: 500, change: 2.1,
                             window: "71m", dataStatus: YahooCandleSignalPipeline.volumeValidatedStatus)
         let smooth = event("NVDA", source: "Smooth rise", at: 600, change: 1.4,
-                           window: "120m", dataStatus: YahooCandleSignalPipeline.volumeValidatedStatus)
+                           window: "60m", dataStatus: YahooCandleSignalPipeline.volumeValidatedStatus)
         let legacy = event("AMD", source: "Sustained rise", at: 700, change: 1.8, window: "120m")
         XCTAssertEqual(RadarSignalSelection.displayHistory([raw, validated, tooShort, smooth, legacy],
             since: 0, limit: 10, nowMillis: 1_000)
@@ -231,7 +233,7 @@ final class RadarSignalSelectionTests: XCTestCase {
     }
 
     func testDelayedSmoothRiseNeedsFreshConfirmationAndExpiresAfterRetracement() {
-        let signal = event("SIE.DE", source: "Smooth rise", at: 7_200_000, change: 1.4, window: "120m",
+        let signal = event("SIE.DE", source: "Smooth rise", at: 7_200_000, change: 1.4, window: "60m",
                            dataStatus: YahooCandleSignalPipeline.delayedVolumeValidatedStatus, anchor: 98.6)
         func displayed(now: Int64, latest: MinuteBar? = nil) -> [ScanResult] {
             RadarSignalSelection.displayHistory([signal], since: 0, limit: 10,
@@ -273,42 +275,80 @@ final class RadarSignalSelectionTests: XCTestCase {
         XCTAssertFalse(RadarSignalSelection.hasVerifiedOrigin(quoteOnly, currentSymbols: []))
     }
 
-    func testGermanWatchRelaxesThresholdUntilThreeRecentCandidatesQualify() {
+    func testWatchRanksFreshMovesAndRejectsStaleBars() {
         let now = ISO8601DateFormatter().date(from: "2026-11-18T14:45:00Z")!
         let evaluation = RadarMarketDataPolicy.evaluationTime(
             symbol: "SAP.DE", now: Int64(now.timeIntervalSince1970))
         func bars(_ symbol: String, _ latest: Double, offset: Int64 = 60) -> [MinuteBar] {
             [MinuteBar(symbol: symbol, minuteEpochSeconds: evaluation - 300,
                        open: 100, high: 100, low: 100, close: 100, volume: 1_000),
+             MinuteBar(symbol: symbol, minuteEpochSeconds: evaluation - 180,
+                       open: 100, high: 100, low: 100, close: 100, volume: 1_000),
              MinuteBar(symbol: symbol, minuteEpochSeconds: evaluation - offset,
                        open: latest, high: latest, low: latest, close: latest, volume: 1_000)]
         }
-        let selected = RadarGermanWatchCandidates.select(barsBySymbol: [
+        let selected = RadarWatchCandidates.select(barsBySymbol: [
             "SAP.DE": bars("SAP.DE", 99.45),
             "DBK.DE": bars("DBK.DE", 99.58),
             "SIE.DE": bars("SIE.DE", 100.38),
             "RHM.DE": bars("RHM.DE", 99.8),
             "BAS.DE": bars("BAS.DE", 98.5, offset: 900)
         ], now: now, settings: RadarScanPreferences())
-        XCTAssertEqual(selected.map(\.symbol), ["SAP.DE", "DBK.DE", "SIE.DE"])
-        XCTAssertTrue(selected.allSatisfy { $0.dataStatus == RadarGermanWatchCandidates.dataStatus })
+        XCTAssertEqual(RadarSignalSelection.shortlist(confirmed: [], watch: selected, quotes: [], limit: 15, identities: [:]).map(\.symbol), ["SAP.DE", "DBK.DE", "SIE.DE"])
+        XCTAssertTrue(selected.allSatisfy { $0.dataStatus == RadarWatchCandidates.dataStatus })
     }
 
     func testGermanReserveDisappearsWhenConfirmedGermanSignalExists() {
         let us = (0..<30).map { event("US\($0)", source: "Rapid crash", at: Int64(1_000 - $0)) }
         let watch = (0..<5).map {
-            event("DE\($0).DE", source: RadarGermanWatchCandidates.source, at: 500,
-                  dataStatus: RadarGermanWatchCandidates.dataStatus)
+            event("DE\($0).DE", source: RadarWatchCandidates.source, at: 500,
+                  dataStatus: RadarWatchCandidates.dataStatus)
         }
         let fallback = RadarSignalSelection.withGermanReserve(us, watch: watch, limit: 30)
         XCTAssertEqual(fallback.count, 30)
-        XCTAssertEqual(fallback.filter { $0.dataStatus == RadarGermanWatchCandidates.dataStatus }.count, 5)
+        XCTAssertEqual(fallback.filter { $0.dataStatus == RadarWatchCandidates.dataStatus }.count, 5)
 
         let real = event("SAP.DE", source: "Rapid crash", at: 400)
         let confirmed = RadarSignalSelection.withGermanReserve(us + [real], watch: watch, limit: 30)
         XCTAssertEqual(confirmed.count, 30)
         XCTAssertTrue(confirmed.contains { $0.symbol == "SAP.DE" })
-        XCTAssertFalse(confirmed.contains { $0.dataStatus == RadarGermanWatchCandidates.dataStatus })
+        XCTAssertFalse(confirmed.contains { $0.dataStatus == RadarWatchCandidates.dataStatus })
+    }
+
+    func testShortlistFillsOnlyMissingPlacesAndCapsOldLimits() {
+        let confirmed = (0..<20).map { event("A\($0)", source: StatisticalCandleDetector.up, at: 100) }
+        let watch = (0..<10).map {
+            event("W\($0)", source: RadarWatchCandidates.source, at: 100, dataStatus: RadarWatchCandidates.dataStatus)
+        }
+        for count in 0...20 {
+            let result = RadarSignalSelection.shortlist(confirmed: Array(confirmed.prefix(count)),
+                watch: watch, quotes: [], limit: 45, identities: ["A0": "same", "W0": "same"])
+            XCTAssertEqual(result.count, min(15, max(3, count)))
+            XCTAssertEqual(result.filter(RadarWatchCandidates.isWatch).count, max(0, 3 - count))
+            if count > 0 { XCTAssertFalse(result.contains { $0.symbol == "W0" }) }
+        }
+        XCTAssertTrue(RadarSignalSelection.shortlist(confirmed: [], watch: [], quotes: [],
+                                                     limit: 15, identities: [:]).isEmpty)
+    }
+
+    func testSavedRowsFillGapsLastAndExpire() throws {
+        let suite = "RadarWatch.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        func watch(_ symbol: String) -> ScanResult {
+            event(symbol, source: RadarWatchCandidates.source, at: 100_000, dataStatus: RadarWatchCandidates.dataStatus)
+        }
+        func snapshot(_ rows: [ScanResult], _ seconds: Double) -> [ScanResult] {
+            RadarWatchCandidates.withSavedWatches(rows, now: Date(timeIntervalSince1970: seconds),
+                minimumPrice: 5, identities: [:], defaults: defaults)
+        }
+        let initial = snapshot([watch("A"), watch("B"), watch("C")], 180)
+        XCTAssertFalse(initial.contains { $0.isSavedWatch == true })
+        let mixed = snapshot([watch("D.DE")], 240)
+        let selected = RadarSignalSelection.shortlist(confirmed: [], watch: mixed, quotes: [], limit: 15, identities: [:])
+        XCTAssertEqual(selected.map(\.symbol), ["D.DE", "A", "B"])
+        XCTAssertEqual(selected.filter { $0.isSavedWatch == true }.count, 2)
+        XCTAssertTrue(snapshot([], 700_000).isEmpty)
     }
 
     private func event(

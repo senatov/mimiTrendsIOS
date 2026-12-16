@@ -152,8 +152,12 @@ enum RadarSignalPresentation {
         if signal.dataStatus == YahooCandleSignalPipeline.preMarketPriceStatus {
             return signal.windowChangePercent < 0 ? "↓ PRE-MARKET · NO VOLUME" : "↑ PRE-MARKET · NO VOLUME"
         }
-        if signal.dataStatus == RadarGermanWatchCandidates.dataStatus {
-            return signal.windowChangePercent < 0 ? "↓ WATCH · LOWER THRESHOLD" : "↑ WATCH · LOWER THRESHOLD"
+        if RadarWatchCandidates.isWatch(signal) {
+            let arrow = signal.windowChangePercent < 0 ? "↓" : "↑"
+            if signal.isSavedWatch == true { return "\(arrow) WATCH · SAVED" }
+            if signal.symbol.hasPrefix("LS:") { return "\(arrow) WATCH · L&S QUOTE" }
+            if MarketCandidateFilter.isGermanSymbol(signal.symbol) { return "\(arrow) WATCH · Y delayed" }
+            return "\(arrow) WATCH · Y"
         }
         let label = isDropBouncing(signal) ? "↗ DROP BOUNCE" : badge(for: signal.signalSource)
         if signal.dataStatus == YahooCandleSignalPipeline.delayedVolumeValidatedStatus {

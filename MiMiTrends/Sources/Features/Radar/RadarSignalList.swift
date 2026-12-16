@@ -37,12 +37,16 @@ struct RadarSignalList: View {
         0
         #endif
     }
+    private var watchCount: Int { signals.filter(RadarWatchCandidates.isWatch).count }
     private var germanCount: Int {
         signals.filter { RadarCompanyMetadata.listingCountry(for: $0.symbol) == "DE" }.count
     }
 
     private var sortedSignals: [ScanResult] {
         signals.sorted { left, right in
+            if RadarWatchCandidates.isWatch(left) != RadarWatchCandidates.isWatch(right) {
+                return !RadarWatchCandidates.isWatch(left)
+            }
             let comparison: ComparisonResult
             switch sortColumn {
             case .company:
@@ -96,7 +100,7 @@ struct RadarSignalList: View {
                 }
             }
             Divider()
-            Text("Move shows the change over the listed window. Y delayed indicates delayed candles.")
+            Text("WATCH rows are unconfirmed. SAVED shows an earlier observation. Y delayed indicates delayed candles.")
                 .font(.caption)
                 .foregroundStyle(tableColor(.signalMutedText))
                 .lineLimit(1)
@@ -199,7 +203,7 @@ struct RadarSignalList: View {
     private var radarHeading: some View {
         HStack(spacing: 10) {
             radarTitle
-            Text("\(signals.count) SIGNALS")
+            Text("\(signals.count - watchCount) SIGNALS · \(watchCount) WATCH")
                 .font(.system(.caption, design: .monospaced).weight(.medium))
                 .foregroundStyle(tableColor(.signalMutedText))
             Text("· DE \(germanCount)")
