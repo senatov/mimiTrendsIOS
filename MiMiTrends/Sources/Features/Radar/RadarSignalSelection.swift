@@ -1,13 +1,6 @@
 import Foundation
 
 enum RadarSignalSelection {
-    static func includingLiveQuotes(_ quotes: [ScanResult], history: [ScanResult], limit: Int) -> [ScanResult] {
-        let capacity = max(0, limit)
-        let reserved = min(quotes.count, (capacity + 1) / 2)
-        let saved = history.prefix(capacity - reserved)
-        return Array(quotes.prefix(capacity - saved.count)) + saved
-    }
-
     static func hasVerifiedOrigin(_ signal: ScanResult, currentSymbols: Set<String>) -> Bool {
         currentSymbols.contains(signal.symbol) ||
             signal.dataStatus == YahooCandleSignalPipeline.preMarketPriceStatus ||
@@ -90,6 +83,16 @@ enum RadarSignalSelection {
         }
         guard validatedYahoo || !(requiresVolume || signal.dataStatus.hasPrefix("YAHOO_CANDLES")) else { return false }
         let minutes = Int(signal.signalWindowLabel.prefix { $0.isNumber }) ?? Int.max
+        if StatisticalCandleDetector.sources.contains(signal.signalSource) {
+            guard validatedYahoo else { return false }
+            if signal.signalSource == StatisticalCandleDetector.trend {
+                return (preferences.sustainedMoveWindowMinutes...preferences.sustainedMoveWindowMinutes + 1).contains(minutes)
+                    && signal.windowChangePercent >= preferences.sustainedMovePercent
+            }
+            return minutes == 1 && (signal.signalSource == StatisticalCandleDetector.up
+                ? signal.windowChangePercent >= preferences.risePercent
+                : signal.windowChangePercent <= -preferences.crashPercent)
+        }
         if source == "smooth rise" {
             return minutes >= preferences.sustainedMoveWindowMinutes &&
                 minutes <= preferences.sustainedMoveWindowMinutes + 1 &&
@@ -111,6 +114,15 @@ enum RadarSignalSelection {
         if signal.dataStatus == YahooCandleSignalPipeline.preMarketPriceStatus,
            (RadarTradingMarket.unitedStates.phase(at: Date(timeIntervalSince1970: Double(nowMillis) / 1_000)) != .preMarket ||
             evaluationMillis - signal.signalEpochMillis > 600_000) { return nil }
+        if StatisticalCandleDetector.sources.contains(signal.signalSource) {
+            let trend = signal.signalSource == StatisticalCandleDetector.trend
+            guard (60_000...(trend ? 600_000 : 300_000)).contains(evaluationMillis - signal.signalEpochMillis) else { return nil }
+            if let latest, latest.isValid, latest.minuteEpochSeconds > signal.signalEpochMillis / 1_000,
+               (latest.minuteEpochSeconds + 60) * 1_000 <= evaluationMillis {
+                let midpoint = (signal.signalPrice + signal.price) / 2
+                if signal.windowChangePercent > 0 ? latest.close < midpoint : latest.close > midpoint { return nil }
+            }
+        }
         let latestAtMillis = latest.map { ($0.minuteEpochSeconds + 60) * 1_000 }
         guard let latest, latest.isValid, let latestAtMillis,
               latestAtMillis > signal.signalEpochMillis,

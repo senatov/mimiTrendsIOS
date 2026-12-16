@@ -61,13 +61,9 @@ actor LSCandidatePool {
             let shortMoves = grouped.values.compactMap {
                 LSQuoteMoveDetector.detect($0, nowMillis: storageTime, settings: settings)
             }.sorted { abs($0.windowChangePercent) > abs($1.windowChangePercent) }
-            let active = Set(shortMoves.map(\.symbol))
-            let daily = loaded.compactMap {
-                LSQuoteMoveDetector.dailyRise($0, nowMillis: storageTime, settings: settings)
-            }.filter { !active.contains($0.symbol) }.sorted { $0.windowChangePercent > $1.windowChangePercent }
-            quoteMoves = shortMoves + daily
+            quoteMoves = shortMoves
             AppDiagnostics.shared.record(.info, "LangSchwarz", "quote-history-updated",
-                                         "quotes=\(loaded.count) storedSamples=\(changed.count) shortMoves=\(shortMoves.count) dailyRises=\(daily.count)")
+                                         "quotes=\(loaded.count) storedSamples=\(changed.count) shortMoves=\(shortMoves.count)")
             quotes = loaded
             let completed = Int64(Date().timeIntervalSince1970 * 1_000)
             lastSuccessAtMillis = completed

@@ -11,6 +11,9 @@ enum MarketSignalFactory {
         nowEpochSeconds: Int64,
         anomalyScore: Double = 100,
         windowLabel: String? = nil,
+        referencePrice: Double? = nil,
+        relativeVolume: Double? = nil,
+        bodyRatio: Double = 0,
         dataStatus: String? = nil,
         observedAtEpochSeconds: Int64? = nil
     ) -> ScanResult {
@@ -35,8 +38,8 @@ enum MarketSignalFactory {
             priceAnomaly: nil,
             volumeAnomaly: nil,
             rangeAnomaly: nil,
-            relativeVolume: nil,
-            candleBodyRatio: 0,
+            relativeVolume: relativeVolume,
+            candleBodyRatio: bodyRatio,
             windowChangePercent: changePercent,
             windowVolume: (source == "Tradable corridor" ? Array(session.suffix(eventBarCount)) : event)
                 .reduce(0) { $0 + $1.volume },
@@ -47,7 +50,7 @@ enum MarketSignalFactory {
             updatedAtMillis: end.minuteEpochSeconds * 1_000,
             dataStatus: dataStatus ?? (MarketCandidateFilter.isGermanSymbol(symbol) ? "DELAYED" : "LIVE"),
             signalWindowLabel: windowLabel ?? "\(max(1, (end.minuteEpochSeconds - start.minuteEpochSeconds) / 60))m",
-            signalPrice: start.close,
+            signalPrice: referencePrice ?? start.close,
             signalEpochMillis: end.minuteEpochSeconds * 1_000,
             analysisUpdatedAtMillis: end.minuteEpochSeconds * 1_000,
             scanEvaluatedAtMillis: observedTime * 1_000,

@@ -177,9 +177,11 @@ enum RadarSignalPresentation {
 
     static func badge(for source: String) -> String {
         switch source.lowercased() {
-        case "l&s daily rise": "↑ L&S 1D · NO VOLUME"
         case "l&s quote rise": "↑ L&S QUOTE · NO VOLUME"
         case "l&s quote drop": "↓ L&S QUOTE · NO VOLUME"
+        case "sharp candle up": "↑ SHARP CANDLE"
+        case "sharp candle down": "↓ SHARP CANDLE"
+        case "steady rise": "↗ STEADY RISE"
         case "rapid crash": "↓ RAPID DROP"
         case "rapid rise", "sharp rebound": "↑ SHARP REBOUND"
         case "confirmed reversal": "↑ REVERSAL"

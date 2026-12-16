@@ -13,8 +13,6 @@ struct MarketPageQuote: Sendable, Equatable {
     let fxObservedAtMillis: Int64?
     let observedAtMillis: Int64
 
-    var dailyChangePercent: Double? = nil
-
     var midpointEUR: Double { (bidEUR + askEUR) / 2 }
 
     var isValid: Bool {

@@ -5,26 +5,6 @@ import XCTest
 final class MarketPageQuoteTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_793_617_200) // 2026-11-02 12:00 Berlin
 
-    func testLiveDailyRiseWithoutCandlesOrLocalHistory() throws {
-        let fresh = row(wkn: "863186", item: "41789", bid: "399,8000&nbsp;€",
-                        ask: "400,0000&nbsp;€", time: "11:59:30")
-        let html = String(repeating: fresh, count: 10)
-        let quote = try XCTUnwrap(LangSchwarzQuoteSource.decode(html, now: now).first)
-        let time = quote.observedAtMillis
-        let settings = RadarScanPreferences()
-        let signal = try XCTUnwrap(LSQuoteMoveDetector.dailyRise(quote, nowMillis: time, settings: settings))
-        XCTAssertEqual(signal.windowChangePercent, 3.39)
-        XCTAssertEqual(signal.signalWindowLabel, "1D")
-        XCTAssertEqual(signal.dataStatus, "QUOTE_NO_VOLUME")
-        XCTAssertEqual(RadarSignalSelection.includingLiveQuotes([signal], history: [], limit: 5).first?.symbol, "LS:41789")
-        XCTAssertNil(LSQuoteMoveDetector.dailyRise(quote, nowMillis: time + 91_000, settings: settings))
-        for value in ["-3,39", "+0,32", "N/A"] {
-            let page = html.replacingOccurrences(of: "+3,39", with: value)
-            let other = try XCTUnwrap(LangSchwarzQuoteSource.decode(page, now: now).first)
-            XCTAssertNil(LSQuoteMoveDetector.dailyRise(other, nowMillis: time, settings: settings))
-        }
-    }
-
     func testLangSchwarzConvertsUSDAndRejectsStaleRows() throws {
         let fresh = row(wkn: "A0WMPJ", item: "41849", bid: "33,5500&nbsp;€",
                         ask: "33,6000&nbsp;€", time: "11:59:30")
@@ -70,7 +50,7 @@ final class MarketPageQuoteTests: XCTestCase {
         <tr><td><div>\(wkn)</div></td><td><a href="/de/aktie/example-aktie">Example AG</a></td>
         <td><span item="\(item)@1" field="bidWithCurrencySymbol">\(bid)</span></td>
         <td><span item="\(item)@1" field="askWithCurrencySymbol">\(ask)</span></td>
-        <td></td><td><span field="midPerf1dRelWithPercentSign"><span>+3,39&nbsp;%</span></span></td><td><span field="midTime">\(time)</span></td></tr>
+        <td></td><td></td><td><span field="midTime">\(time)</span></td></tr>
         """
     }
 

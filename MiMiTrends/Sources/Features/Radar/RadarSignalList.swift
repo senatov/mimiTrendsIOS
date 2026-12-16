@@ -37,9 +37,6 @@ struct RadarSignalList: View {
         0
         #endif
     }
-    private var watchCount: Int {
-        signals.filter { $0.dataStatus == RadarGermanWatchCandidates.dataStatus }.count
-    }
     private var germanCount: Int {
         signals.filter { RadarCompanyMetadata.listingCountry(for: $0.symbol) == "DE" }.count
     }
@@ -57,8 +54,8 @@ struct RadarSignalList: View {
                 comparison = left.windowChangePercent == right.windowChangePercent ? .orderedSame
                     : left.windowChangePercent < right.windowChangePercent ? .orderedAscending : .orderedDescending
             case .window:
-                let lhs = left.signalWindowLabel == "1D" ? 1_440 : Int(left.signalWindowLabel.prefix { $0.isNumber }) ?? 0
-                let rhs = right.signalWindowLabel == "1D" ? 1_440 : Int(right.signalWindowLabel.prefix { $0.isNumber }) ?? 0
+                let lhs = Int(left.signalWindowLabel.prefix { $0.isNumber }) ?? 0
+                let rhs = Int(right.signalWindowLabel.prefix { $0.isNumber }) ?? 0
                 comparison = lhs == rhs ? .orderedSame : lhs < rhs ? .orderedAscending : .orderedDescending
             case .price:
                 let lhs = currencyRates?.convert(left.price, from: left.priceCurrency ?? "USD", to: displayCurrency)
@@ -99,9 +96,7 @@ struct RadarSignalList: View {
                 }
             }
             Divider()
-            Text(watchCount > 0
-                ? "Move: price change over the listed window · Blue watch rows use a relaxed threshold."
-                : "Move: price change over the listed window · Signals describe recent movement.")
+            Text("Move shows the change over the listed window. Y delayed indicates delayed candles.")
                 .font(.caption)
                 .foregroundStyle(tableColor(.signalMutedText))
                 .lineLimit(1)
@@ -204,17 +199,12 @@ struct RadarSignalList: View {
     private var radarHeading: some View {
         HStack(spacing: 10) {
             radarTitle
-            Text("\(signals.count - watchCount) SIGNALS")
+            Text("\(signals.count) SIGNALS")
                 .font(.system(.caption, design: .monospaced).weight(.medium))
                 .foregroundStyle(tableColor(.signalMutedText))
             Text("· DE \(germanCount)")
                 .font(.system(.caption, design: .monospaced).weight(.medium))
                 .foregroundStyle(tableColor(.signalMutedText))
-            if watchCount > 0 {
-                Text("· \(watchCount) WATCH")
-                    .font(.system(.caption, design: .monospaced).weight(.medium))
-                    .foregroundStyle(tableColor(.signalBodyText))
-            }
             Text(displayCurrency)
                 .font(.system(.caption2, design: .monospaced).weight(.bold))
                 .padding(.horizontal, 7)

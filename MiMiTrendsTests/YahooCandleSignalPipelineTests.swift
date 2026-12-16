@@ -280,3 +280,60 @@ final class YahooCandleSignalPipelineTests: XCTestCase {
         }
     }
 }
+
+final class StatisticalCandleTests: XCTestCase {
+    private func bar(_ i: Int, open: Double = 100, close: Double = 100,
+                     volume: Double = 10_000, wick: Double = 0.01) -> MinuteBar {
+        MinuteBar(symbol: "AMD", minuteEpochSeconds: 1_800_000_000 + Int64(i * 60),
+                  open: open, high: max(open, close) + wick, low: min(open, close) - wick,
+                  close: close, volume: volume)
+    }
+
+    private func detect(_ current: [MinuteBar], _ prior: [MinuteBar]) -> ScanResult? {
+        let now = (current.last?.minuteEpochSeconds ?? 0) + 60
+        return StatisticalCandleDetector.detect(current: current, prior: prior, now: now,
+                                                observed: now, settings: RadarScanPreferences())
+    }
+
+    func testSharpBodiesNeedHistoryAndVolumeInBothDirections() throws {
+        let prior = (-400 ..< -100).map { bar($0) }
+        for close in [102.0, 98.0] {
+            let candle = bar(0, close: close, volume: 20_000)
+            let signal = try XCTUnwrap(detect([candle], prior))
+            XCTAssertEqual(signal.signalSource, close > 100 ? "Sharp candle up" : "Sharp candle down")
+            XCTAssertEqual(signal.signalPrice, 100)
+            XCTAssertEqual(signal.relativeVolume, 2)
+            XCTAssertEqual(signal.signalWindowLabel, "1m")
+            XCTAssertNil(detect([candle], Array(prior.prefix(100))))
+            XCTAssertNil(detect([bar(0, close: close)], prior))
+            XCTAssertNil(detect([bar(0, close: close, volume: 20_000, wick: 4)], prior))
+            XCTAssertNil(detect([candle, bar(1)], prior))
+            XCTAssertNil(detect([candle], (-400 ..< -100).map { bar($0, close: 103) }))
+            let shown = RadarSignalSelection.displayHistory([signal], since: 0, limit: 10,
+                nowMillis: signal.signalEpochMillis + 60_000)
+            XCTAssertEqual(shown.count, 1)
+            XCTAssertTrue(RadarSignalSelection.displayHistory([signal], since: 0, limit: 10,
+                nowMillis: signal.signalEpochMillis + 360_000).isEmpty)
+        }
+    }
+
+    func testSteadyGrowthMustExceedPriorNoiseAndSpanBothHalves() {
+        let quiet = (-400 ..< -100).map { bar($0, close: $0.isMultiple(of: 2) ? 100.01 : 100) }
+        let noisy = (-400 ..< -100).map { bar($0, close: $0.isMultiple(of: 2) ? 101 : 100) }
+        let rise = (0...120).map { i in
+            let price = 100 + Double(i) * 0.015
+            return bar(i, open: price - 0.015, close: price)
+        }
+        XCTAssertEqual(detect(rise, quiet)?.signalSource, "Steady rise")
+        XCTAssertNil(detect(rise, noisy))
+        XCTAssertNil(detect(rise, []))
+        let jump = (0...120).map { bar($0, close: $0 < 60 ? 100 : 102) }
+        XCTAssertFalse(StatisticalCandleDetector.steady(event: jump, baseline: quiet))
+    }
+
+    func testIncompleteAndDuplicateBarsCannotInflateSample() {
+        let result = StatisticalCandleDetector.clean([bar(1), bar(0), bar(0), bar(2)], symbol: "AMD",
+            from: bar(0).minuteEpochSeconds, until: bar(2).minuteEpochSeconds)
+        XCTAssertEqual(result, [bar(0), bar(1)])
+    }
+}

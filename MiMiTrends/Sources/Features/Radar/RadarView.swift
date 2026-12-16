@@ -11,14 +11,13 @@ struct RadarView: View {
     let onManageWatchlist: () -> Void
     let onOpenProviderSettings: () -> Void
     @State var recentSignals: [ScanResult] = []
-    @State var germanWatchCandidates: [ScanResult] = []
     @State var verifiedEIXSymbols: Set<String> = []
     @State private var historyInstrumentISINs: [String: String] = [:]
     @State private var historyRefreshGeneration = 0
     @State private var hasLoadedHistory = false
     @State var companyMetadata: [String: RadarCompanyMetadata] = [:]
     @State var companyMetadataService = RadarCompanyMetadataService()
-    @State var selectedSignal: ScanResult?
+    @State private var selectedSignal: ScanResult?
     @State private var historyError: String?
     @State var chartRefreshID = 0
     @State var lsCandidatePool = LSCandidatePool()
@@ -121,21 +120,11 @@ struct RadarView: View {
 
     var visibleSignals: [ScanResult] {
         let limit = min(max(maxResults, 5), 100)
-        let history = RadarSignalSelection.withGermanReserve(
-            recentSignals.filter {
-                isEligibleSignal($0)
-            },
-            watch: germanWatchCandidates.filter { verifiedEIXSymbols.contains($0.symbol) },
-            limit: limit,
-            instrumentISINs: historyInstrumentISINs
-        )
-        return RadarSignalSelection.includingLiveQuotes(lsStatus?.quoteMoves ?? [], history: history, limit: limit)
+        return Array(recentSignals.filter(isEligibleSignal).prefix(limit))
     }
 
     private func isEligibleSignal(_ signal: ScanResult) -> Bool {
-        if signal.symbol.hasPrefix("LS:") {
-            return lsStatus?.quoteMoves.contains { $0.symbol == signal.symbol } == true
-        }
+        guard StatisticalCandleDetector.sources.contains(signal.signalSource) else { return false }
         if marketCycle?.purchaseSymbols.contains(signal.symbol) == true { return true }
         return RadarSignalSelection.hasVerifiedOrigin(signal, currentSymbols: verifiedEIXSymbols)
     }
@@ -176,7 +165,7 @@ struct RadarView: View {
     }
 
     private var emptyRadarMessage: String {
-        "Fresh quotes and candles appear here when they meet the scan thresholds."
+        "Waiting for an unusual candle with volume or a sustained rise backed by price history."
     }
 
     private func signalList(compact: Bool, width: CGFloat) -> some View {
@@ -197,7 +186,7 @@ struct RadarView: View {
             emptyStateMessage: emptyRadarMessage,
             onSelect: { signal in
                 if chartSymbol == signal.symbol { chartRefreshID += 1 }
-                selectedSignal = signal.dataStatus == RadarGermanWatchCandidates.dataStatus ? nil : signal
+                selectedSignal = signal
                 symbol = signal.symbol
             }
         )
@@ -224,18 +213,16 @@ struct RadarView: View {
             let preferences = RadarScanPreferencesStore.load()
             let verifiedSymbols = verifiedEIXSymbols
             let purchaseSymbols = marketCycle?.purchaseSymbols ?? []
-            let germanSymbols = Set((marketCycle?.candidates ?? []).map(\.symbol).filter {
-                verifiedEIXSymbols.contains($0) && MarketCandidateFilter.isGermanSymbol($0)
-            })
             let knownISINs = (marketCycle?.instrumentISINs ?? [:])
                 .merging(historyInstrumentISINs, uniquingKeysWith: { current, _ in current })
-            let (loaded, watch, identities) = try await Task.detached(priority: .userInitiated) {
+            let (loaded, identities) = try await Task.detached(priority: .userInitiated) {
                 let store = try MarketSignalStore(url: MarketSignalStore.defaultURL())
                 let latest = try await store.loadRecent(limit: 500)
                 let german = try await store.loadRecentGerman(limit: 100, sinceEpochMillis: cutoff)
                 let history = (latest + german).filter {
-                    purchaseSymbols.contains($0.symbol) ||
-                        RadarSignalSelection.hasVerifiedOrigin($0, currentSymbols: verifiedSymbols)
+                    StatisticalCandleDetector.sources.contains($0.signalSource) &&
+                        (purchaseSymbols.contains($0.symbol) ||
+                         RadarSignalSelection.hasVerifiedOrigin($0, currentSymbols: verifiedSymbols))
                 }
                 var cachedISINs: [String: String] = [:]
                 if let directory = try? RadarCandidateStore.defaultDirectory() {
@@ -253,11 +240,7 @@ struct RadarView: View {
                             symbol: symbol, fromEpochSeconds: evaluationTime - 600,
                             throughEpochSeconds: evaluationTime - 60, limit: 10
                         )
-                        let preMarket = !MarketCandidateFilter.isGermanSymbol(symbol) &&
-                            RadarTradingMarket.unitedStates.phase(at: now) == .preMarket
-                        latestBars[symbol] = bars?.last(where: {
-                            preMarket ? $0.isValid : $0.volumeStatus == .reported && $0.volume > 0
-                        })
+                        latestBars[symbol] = bars?.last { $0.isValid && $0.volumeStatus == .reported && $0.volume > 0 }
                     }
                 }
                 let confirmed = RadarSignalSelection.displayHistory(
@@ -265,20 +248,15 @@ struct RadarView: View {
                     latestBars: latestBars, instrumentISINs: identities,
                     nowMillis: Int64(now.timeIntervalSince1970 * 1_000)
                 )
-                let watch = confirmed.contains(where: { germanSymbols.contains($0.symbol) }) ? []
-                    : await RadarGermanWatchCandidates.load(symbols: germanSymbols, now: Date(),
-                                                              settings: preferences.validated)
-                return (confirmed, watch, identities)
+                return (confirmed, identities)
             }.value
             guard generation == historyRefreshGeneration, !Task.isCancelled else { return }
             historyInstrumentISINs = identities
             recentSignals = loaded
-            germanWatchCandidates = watch
             let visible = visibleSignals
-            let watchCount = visible.filter { $0.dataStatus == RadarGermanWatchCandidates.dataStatus }.count
             let germanCount = visible.filter { RadarCompanyMetadata.listingCountry(for: $0.symbol) == "DE" }.count
             AppDiagnostics.shared.record(.info, "Radar", "history-loaded",
-                "signals=\(visible.count - watchCount) german=\(germanCount) watch=\(watchCount)")
+                "signals=\(visible.count) german=\(germanCount)")
             historyError = nil
             if let selectedSignal {
                 self.selectedSignal = visible.first(where: {
@@ -287,9 +265,7 @@ struct RadarView: View {
                     $0.signalEpochMillis == selectedSignal.signalEpochMillis
                 })
             }
-            if selectNewest, let latest = visible.first(where: {
-                $0.dataStatus != RadarGermanWatchCandidates.dataStatus
-            }) {
+            if selectNewest, let latest = visible.first {
                 selectedSignal = latest
                 symbol = latest.symbol
             } else if selectedSignal == nil {

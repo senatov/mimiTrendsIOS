@@ -80,16 +80,6 @@ struct LangSchwarzQuoteSource: Sendable {
         return quotes.values.sorted { $0.name < $1.name }
     }
 
-    private static func dailyChange(in cell: String) -> Double? {
-        guard cell.contains("field=\"midPerf1dRelWithPercentSign\"") else { return nil }
-        let text = MarketPageHTML.plainText(cell)
-        guard text.hasSuffix("%") else { return nil }
-        let number = text.dropLast().trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: ",", with: ".")
-        guard let value = Double(number), value.isFinite, value > -100 else { return nil }
-        return value
-    }
-
     static func decode(_ html: String, now: Date,
                        euroUSD: (rate: Double, observedAt: Int64)? = nil) throws -> [MarketPageQuote] {
         let rows = MarketPageHTML.matches("<tr\\b[^>]*>(.*?)</tr>", in: html)
@@ -130,7 +120,7 @@ struct LangSchwarzQuoteSource: Sendable {
                                         path: path, bidEUR: bidEUR, askEUR: askEUR,
                                         sourceCurrency: currency, sourceBid: bid, sourceAsk: ask,
                                         euroUSDRate: rate, fxObservedAtMillis: fxObserved,
-                                        observedAtMillis: observed, dailyChangePercent: dailyChange(in: cells[5]))
+                                        observedAtMillis: observed)
             return quote.isValid ? quote : nil
         }
         guard !parsed.isEmpty else { throw LangSchwarzQuoteError.noFreshQuotes }

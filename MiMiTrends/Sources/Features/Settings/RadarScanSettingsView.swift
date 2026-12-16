@@ -49,24 +49,22 @@ struct RadarScanSettingsView: View {
     }
 
     private var crashDescription: String {
-        let short = draft.crashPercent.formatted(.number.precision(.fractionLength(0...2)))
-        let sustained = draft.sustainedCrashPercent.formatted(.number.precision(.fractionLength(0...2)))
-        return "Short-term price-move alert: at least \(short)% in \(draft.crashWindowMinutes) minutes or \(sustained)% in \(draft.sustainedCrashWindowMinutes) minutes. Both rules require reported volume; the longer-window rule also requires a new low and acceleration."
+        "The short drop threshold also applies to a single red candle. Radar requires an unusually large body and elevated volume. The two time windows apply to L&S quotes in Sources."
     }
 
     private var riseGroup: some View {
-        section("Confirmed reversals") {
-            Text("After a decline, a recent low must be followed by a higher low and a break above the intervening high. Detection happens after the low, not at the exact bottom, and does not guarantee a future gain.")
+        section("Sharp rises") {
+            Text("A completed one-minute candle must rank in the top 0.5% by absolute body return and reach 1.5 times the median volume. The quote window applies to L&S in Sources.")
                 .font(.body.weight(.light))
                 .foregroundStyle(TrendsColors.supportingInk)
-            doubleRow("Minimum decline and rise", value: $draft.risePercent, range: 0.05...20, step: 0.05, unit: "%")
-            intRow("Low-to-breakout window", value: $draft.riseWindowMinutes, range: 3...15, unit: "min")
+            doubleRow("Minimum rise", value: $draft.risePercent, range: 0.05...20, step: 0.05, unit: "%")
+            intRow("Quote window", value: $draft.riseWindowMinutes, range: 3...15, unit: "min")
         }
     }
 
     private var sustainedGroup: some View {
         section("Smooth upward trend") {
-            Text("Requires a steady rise across the full trend window, using 5-minute samples and limited pullbacks. No market signal can guarantee a future gain.")
+            Text("At least two thirds of five-minute intervals must rise, with gains in both halves of the window. Radar compares the move with earlier five-minute volatility and limits pullbacks.")
                 .font(.body.weight(.light))
                 .foregroundStyle(TrendsColors.supportingInk)
             doubleRow("Minimum rise", value: $draft.sustainedMovePercent, range: 0.1...20, step: 0.1, unit: "%")
