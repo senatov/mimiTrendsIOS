@@ -50,8 +50,8 @@ echo "Current ${current}; next macOS DMG and GitHub Release ${next}; previous re
 if [[ "${dry_run}" == "--dry-run" ]]; then
     exit 0
 fi
-if ! command -v code >/dev/null 2>&1; then
-    echo "The Visual Studio Code 'code' command is required to review release notes." >&2
+if ! command -v zed-preview >/dev/null 2>&1; then
+    echo "The Zed Preview 'zed-preview' command is required to review release notes." >&2
     exit 1
 fi
 
@@ -141,8 +141,8 @@ git tag -a "${tag}" -m "mimiTrends-iOS ${next}"
 notes_file="${release_dir}/release-notes.md"
 /usr/bin/python3 "${SCRIPT_DIR}/release_notes.py" generate \
     --previous "${previous_release}" --current "${tag}" --output "${notes_file}"
-echo "Opening release notes in Visual Studio Code. Close the file to continue publishing."
-code --wait "${notes_file}"
+echo "Opening release notes in Zed Preview. Close the file to continue publishing."
+zed-preview --wait "${notes_file}"
 git push --atomic origin HEAD:main "refs/tags/${tag}"
 gh release create "${tag}" "${dmg}" --verify-tag --title "${next}" --notes-file "${notes_file}"
 release_url="$(gh release view "${tag}" --json url --jq '.url')"
