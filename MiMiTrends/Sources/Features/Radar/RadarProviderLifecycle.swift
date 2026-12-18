@@ -9,6 +9,47 @@ extension RadarView {
         )
     }
 
+    var insiderSymbols: [String] {
+        let selected = chartSymbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let visible = Set(visibleSignals.map(\.symbol).filter(MarketCandidateFilter.supportsUSSymbol)).sorted()
+        guard MarketCandidateFilter.supportsUSSymbol(selected) else { return visible }
+        return [selected] + visible.filter { $0 != selected }
+    }
+
+    func refreshInsiderPurchasesWhileActive() async {
+        guard scenePhase == .active else { return }
+        let targets = insiderSymbols
+        let targetSet = Set(targets)
+        insiderPurchases = insiderPurchases.filter { targetSet.contains($0.key) }
+        guard !targets.isEmpty else { return }
+        do { try await Task.sleep(for: .milliseconds(350)) }
+        catch { return }
+        while !Task.isCancelled {
+            var unavailable = 0
+            let cutoff = Date.now.addingTimeInterval(-EDGARInsiderService.visibilityInterval)
+            for symbol in targets {
+                do {
+                    let purchases = try await EDGARInsiderService.shared.purchases(for: symbol)
+                    guard !Task.isCancelled else { return }
+                    insiderPurchases[symbol] = purchases.isEmpty ? nil : purchases
+                } catch is CancellationError {
+                    return
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    unavailable += 1
+                    let recent = insiderPurchases[symbol]?.filter { $0.acceptedAt >= cutoff } ?? []
+                    insiderPurchases[symbol] = recent.isEmpty ? nil : recent
+                }
+            }
+            if unavailable > 0 {
+                AppDiagnostics.shared.record(.warning, "EDGAR", "insider-refresh-partial",
+                                             "unavailable=\(unavailable) targets=\(targets.count)")
+            }
+            do { try await Task.sleep(for: .seconds(300)) }
+            catch { return }
+        }
+    }
+
     func refreshLSWhileActive() async {
         guard scenePhase == .active else {
             lsStatus = await lsCandidatePool.stop()

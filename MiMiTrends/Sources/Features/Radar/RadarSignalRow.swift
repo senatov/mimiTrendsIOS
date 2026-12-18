@@ -13,6 +13,7 @@ struct RadarSignalRow: View {
     let signal: ScanResult
     let companyName: String
     let companyMetadata: RadarCompanyMetadata?
+    let insiderPurchases: [EDGARInsiderFiling]
     let instrumentISIN: String?
     let currencyRates: DisplayCurrencyRates?
     let displayCurrency: String
@@ -71,6 +72,7 @@ struct RadarSignalRow: View {
                 windowText
             }
             dailyChanges
+            RadarInsiderPurchaseBadge(filings: insiderPurchases)
             ageText
         }
         .contentShape(Rectangle())
@@ -104,6 +106,7 @@ struct RadarSignalRow: View {
                     .help("Rumors for \(signal.symbol)")
                 }
                 dailyChanges
+                RadarInsiderPurchaseBadge(filings: insiderPurchases)
             }
             .padding(.leading, 6)
             .padding(.trailing, 16)

@@ -24,6 +24,12 @@ While the app is active, Radar scans a pool of up to 255 US and German shares se
 
 Open Radar during market hours to scan automatically. No API key or webhook secret is required.
 
+### SEC insider purchases in Radar
+
+Radar checks visible US symbols and the selected US chart in [SEC EDGAR](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) on iPad and Mac while the app is active. The **Insider buy** badge opens non-derivative Form 4/4-A purchases (code P) from the last seven days. It shows the reporting owners, trade date, price and shares as filed, SEC acceptance time, first observation by this installation, trading-plan disclosure, footnotes, and the original filing. Code P covers both exchange and private purchases. Grants, sales, and option exercises do not qualify for the badge. No SEC account is required.
+
+This is context for existing confirmed and watch rows. It does not create, confirm, rank, or save a Radar signal. SEC acceptance and when the app observes a filing can be later than the trade; use only information actually available at the time when evaluating a strategy.
+
 
 
 Radar's default rapid-move profile detects a rise or drop of at least 0.8% within five minutes, subject to reported-volume and turnover checks. A longer drop rule uses 2% within 15 minutes and additional checks. The newest signals appear first by default; column controls can change the order. Adjust these values under **Settings → Rapid moves**. A signal describes a completed move and can be delayed by the data source; it does not predict the next price.

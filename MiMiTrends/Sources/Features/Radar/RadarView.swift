@@ -17,6 +17,7 @@ struct RadarView: View {
     @State private var historyRefreshGeneration = 0
     @State private var hasLoadedHistory = false
     @State var companyMetadata: [String: RadarCompanyMetadata] = [:]
+    @State var insiderPurchases: [String: [EDGARInsiderFiling]] = [:]
     @State var companyMetadataService = RadarCompanyMetadataService()
     @State private var selectedSignal: ScanResult?
     @State private var historyError: String?
@@ -48,6 +49,7 @@ struct RadarView: View {
                             companyName: chartCompanyName,
                             companyMetadata: companyMetadata[chartSymbol.uppercased()],
                             signal: selectedSignal,
+                            insiderPurchases: insiderPurchases[chartSymbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()] ?? [],
                             candidateISIN: marketCycle?.instrumentISINs[chartSymbol]
                                 ?? historyInstrumentISINs[chartSymbol],
                             currencyRates: currencyRates,
@@ -92,6 +94,9 @@ struct RadarView: View {
             .task(id: "\(scenePhase)|\(providerConfigurationRevision)") { await refreshLSWhileActive() }
             .task(id: "\(scenePhase)|\(providerConfigurationRevision)") { await scanMarketWhileActive() }
             .task(id: "\(scenePhase)|\(providerConfigurationRevision)") { await refreshDisplayCurrency() }
+            .task(id: "\(scenePhase)|\(insiderSymbols.joined(separator: ","))") {
+                await refreshInsiderPurchasesWhileActive()
+            }
             .task { await detectInitialCurrency() }
             .onChange(of: symbol) { _, newValue in
                 if selectedSignal?.symbol != newValue.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() {
@@ -177,6 +182,7 @@ struct RadarView: View {
             activity: nil,
             companyNames: radarCompanyNames,
             companyMetadata: companyMetadata,
+            insiderPurchases: insiderPurchases,
             instrumentISINs: historyInstrumentISINs,
             currencyRates: currencyRates,
             displayCurrency: displayCurrency,

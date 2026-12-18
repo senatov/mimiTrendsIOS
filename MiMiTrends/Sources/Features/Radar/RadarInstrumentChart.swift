@@ -6,6 +6,7 @@ struct RadarInstrumentChart: View {
     let companyName: String
     let companyMetadata: RadarCompanyMetadata?
     let signal: ScanResult?
+    let insiderPurchases: [EDGARInsiderFiling]
     let candidateISIN: String?
     let currencyRates: DisplayCurrencyRates?
     let displayCurrency: String
@@ -31,6 +32,7 @@ struct RadarInstrumentChart: View {
                 RadarScalableQuote(isin: isin, signal: signal, rates: currencyRates).id(isin)
             }
             #endif
+            RadarInsiderPurchaseBadge(filings: insiderPurchases)
             chart
         }
     }
