@@ -1,6 +1,6 @@
 import Foundation
 
-struct EDGARInsiderPurchase: Sendable, Equatable, Identifiable {
+struct EDGARInsiderPurchase: Codable, Sendable, Equatable, Identifiable {
     let id: String
     let tradeDate: String
     let security: String
@@ -11,7 +11,7 @@ struct EDGARInsiderPurchase: Sendable, Equatable, Identifiable {
     var value: Decimal { shares * price }
 }
 
-struct EDGARInsiderFiling: Sendable, Equatable, Identifiable {
+struct EDGARInsiderFiling: Codable, Sendable, Equatable, Identifiable {
     let id: String
     let symbol: String
     let owners: [String]

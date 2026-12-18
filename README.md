@@ -28,7 +28,11 @@ Open Radar during market hours to scan automatically. No API key or webhook secr
 
 Radar checks visible US symbols and the selected US chart in [SEC EDGAR](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) on iPad and Mac while the app is active. The **Insider buy** badge opens non-derivative Form 4/4-A purchases (code P) from the last seven days. It shows the reporting owners, trade date, price and shares as filed, SEC acceptance time, first observation by this installation, trading-plan disclosure, footnotes, and the original filing. Code P covers both exchange and private purchases. Grants, sales, and option exercises do not qualify for the badge. No SEC account is required.
 
-This is context for existing confirmed and watch rows. It does not create, confirm, rank, or save a Radar signal. SEC acceptance and when the app observes a filing can be later than the trade; use only information actually available at the time when evaluating a strategy.
+Radar keeps an existing row for two hours from the first observation of a purchase filing, even across restarts. If the row drops out of the current ranking, **SAVED** marks the earlier observation. After two hours the usual ranking applies. Rechecking the same filing does not restart the timer.
+
+Right-click or touch and hold an insider row and choose **Remove from Radar** to hide it while the current filing remains relevant (at least two hours and through its seven-day SEC window). A newly detected purchase filing can bring it back. The watchlist and signal history stay intact.
+
+An insider purchase alone does not confirm a price signal. SEC acceptance and when the app observes a filing can be later than the trade; use only information actually available at the time when evaluating a strategy.
 
 
 

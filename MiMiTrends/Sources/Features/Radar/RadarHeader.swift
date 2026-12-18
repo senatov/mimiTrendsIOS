@@ -16,19 +16,26 @@ struct RadarHeader: ToolbarContent {
     }
 
     private var actionButtons: some View {
-        Group {
-            TrendsActionButton(title: "Sources", systemImage: "sidebar.right", showsTitle: false, action: onToggleSources)
-                .accessibilityLabel(sourcesOpen ? "Hide sources" : "Show sources")
-                .accessibilityValue(sourcesOpen ? "Open" : "Closed")
-            TrendsActionButton(title: "Refresh", systemImage: "arrow.clockwise", showsTitle: false, action: onRefresh)
-                .accessibilityLabel("Refresh saved signals")
-                .accessibilityValue(candidateCount.map { "\($0) EIX candidates" } ?? "Loading EIX candidates")
-            watchlistButton
+        ViewThatFits(in: .horizontal) {
+            controls(labels: true).fixedSize()
+            controls(labels: false)
         }
     }
 
-    private var watchlistButton: some View {
-        TrendsActionButton(title: "Edit watchlist", systemImage: "star", showsTitle: false, action: onManageWatchlist)
+    private func controls(labels: Bool) -> some View {
+        HStack(spacing: 6) {
+            TrendsActionButton(title: "Sources", systemImage: sourcesOpen ? "sidebar.right.fill" : "sidebar.right", showsTitle: labels, action: onToggleSources)
+                .accessibilityLabel(sourcesOpen ? "Hide sources" : "Show sources")
+                .accessibilityValue(sourcesOpen ? "Open" : "Closed")
+            TrendsActionButton(title: "Refresh", systemImage: "arrow.clockwise", showsTitle: labels, action: onRefresh)
+                .accessibilityLabel("Refresh saved signals")
+                .accessibilityValue(candidateCount.map { "\($0) EIX candidates" } ?? "Loading EIX candidates")
+            watchlistButton(labels: labels)
+        }
+    }
+
+    private func watchlistButton(labels: Bool) -> some View {
+        TrendsActionButton(title: "Watchlist", systemImage: "star", showsTitle: labels, action: onManageWatchlist)
             .accessibilityIdentifier("editWatchlistButton")
     }
 }

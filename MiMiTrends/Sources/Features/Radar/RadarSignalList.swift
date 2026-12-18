@@ -22,6 +22,7 @@ struct RadarSignalList: View {
     let errorMessage: String?
     let isHistoryLoading: Bool
     let emptyStateMessage: String
+    let onHide: (ScanResult) -> Void
     let onSelect: (ScanResult) -> Void
     @AppStorage("radar.sort.column.v1") private var storedSortColumn = RadarSortColumn.age.rawValue
     @AppStorage("radar.sort.ascending.v1") private var ascending = true
@@ -151,6 +152,7 @@ struct RadarSignalList: View {
                                     compact: compact,
                                     isSelected: isSelected(item.signal),
                                     widths: widths,
+                                    onHide: onHide,
                                     onSelect: { onSelect(item.signal) },
                                     onShowCoverage: { coverageRequest = $0 }
                                 )

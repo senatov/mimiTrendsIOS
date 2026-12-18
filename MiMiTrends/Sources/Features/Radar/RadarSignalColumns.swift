@@ -149,6 +149,7 @@ enum RadarSignalPresentation {
     }
 
     static func badge(for signal: ScanResult) -> String {
+        if signal.isSavedWatch == true && !RadarWatchCandidates.isWatch(signal) { return "SAVED · SEC" }
         if signal.dataStatus == YahooCandleSignalPipeline.preMarketPriceStatus {
             return signal.windowChangePercent < 0 ? "↓ PRE-MARKET · NO VOLUME" : "↑ PRE-MARKET · NO VOLUME"
         }

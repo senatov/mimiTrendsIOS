@@ -57,14 +57,16 @@ private struct RadarChartMenu<Items: View>: ViewModifier {
     func body(content: Content) -> some View {
         content
             .contextMenu {
+                items
+                Divider()
                 chartButton(provider)
                 Menu("Other Chart Sites", systemImage: "globe") {
                     ForEach(RadarChartProvider.allCases.filter { $0 != provider }) { site in
                         chartButton(site)
                     }
                 }
-                items
             }
+            .menuOrder(.fixed)
             .accessibilityActions {
                 ForEach(RadarChartProvider.allCases) { site in
                     chartButton(site)

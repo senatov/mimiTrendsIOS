@@ -74,7 +74,7 @@ enum RadarSignalSelection {
             .merging(fallback, uniquingKeysWith: { saved, _ in saved })
     }
 
-    private static func instrumentKey(_ signal: ScanResult, identities: [String: String]) -> String {
+    static func instrumentKey(_ signal: ScanResult, identities: [String: String]) -> String {
         (signal.instrumentISIN ?? identities[signal.symbol]).map { "isin:\($0)" } ?? "symbol:\(signal.symbol)"
     }
 
@@ -254,5 +254,72 @@ enum RadarWatchCandidates {
             if $0.anomalyScore != $1.anomalyScore { return $0.anomalyScore > $1.anomalyScore }
             return $0.symbol < $1.symbol
         }
+    }
+}
+
+struct RadarInsiderRows: Codable, Equatable {
+    private struct Entry: Codable, Equatable {
+        var row: ScanResult
+        let filings: [EDGARInsiderFiling]
+        let until: Date
+        let hidden: Bool
+    }
+
+    private var entries: [String: Entry] = [:]
+    static let key = "radar.insiderRows.v1"
+
+    static func restore() -> Self {
+        guard let data = UserDefaults.standard.data(forKey: key),
+              let saved = try? JSONDecoder().decode(Self.self, from: data) else { return Self() }
+        return saved
+    }
+
+    func filings(now: Date = .now) -> [String: [EDGARInsiderFiling]] {
+        entries.filter { !$0.value.hidden && $0.value.until > now }.mapValues(\.filings)
+    }
+
+    mutating func observe(_ row: ScanResult, purchases: [EDGARInsiderFiling], now: Date = .now) {
+        guard let seen = purchases.map(\.firstSeenAt).max() else { return }
+        if let old = entries[row.symbol], old.hidden, old.until > now,
+           purchases.allSatisfy({ filing in old.filings.contains { $0.id == filing.id } }) { return }
+        let until = seen.addingTimeInterval(7200)
+        if until > now {
+            entries[row.symbol] = Entry(row: row, filings: purchases, until: until, hidden: false)
+        }
+    }
+
+    mutating func hide(_ row: ScanResult, purchases: [EDGARInsiderFiling], now: Date = .now) {
+        guard let accepted = purchases.map(\.acceptedAt).max() else { return }
+        let until = max(now.addingTimeInterval(7200), accepted.addingTimeInterval(EDGARInsiderService.visibilityInterval))
+        entries[row.symbol] = Entry(row: row, filings: purchases, until: until, hidden: true)
+    }
+
+    mutating func refresh(_ rows: [ScanResult], now: Date = .now) {
+        entries = entries.filter { $0.value.until > now }
+        for row in rows where entries[row.symbol]?.hidden == false && row.isSavedWatch != true {
+            entries[row.symbol]?.row = row
+        }
+    }
+
+    func merge(_ rows: [ScanResult], identities: [String: String], now: Date = .now) -> [ScanResult] {
+        let active = entries.values.filter { $0.until > now }
+        func key(_ row: ScanResult) -> String { RadarSignalSelection.instrumentKey(row, identities: identities) }
+        let hidden = Set(active.filter(\.hidden).map { key($0.row) })
+        let held = active.filter { !$0.hidden }.sorted { $0.until > $1.until }
+        let reserved = Set(held.map { key($0.row) })
+        let symbols = Set(held.map { $0.row.symbol })
+        var seen = hidden
+        var result = rows.filter { row in
+            guard entries[row.symbol].map({ !$0.hidden || $0.until <= now }) ?? true,
+                  !reserved.contains(key(row)) || symbols.contains(row.symbol) else { return false }
+            return seen.insert(key(row)).inserted
+        }
+        for entry in held where !result.contains(where: { $0.symbol == entry.row.symbol }) &&
+            seen.insert(key(entry.row)).inserted {
+            var snapshot = entry.row
+            snapshot.isSavedWatch = true
+            result.append(snapshot)
+        }
+        return result
     }
 }

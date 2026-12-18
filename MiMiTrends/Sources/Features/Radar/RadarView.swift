@@ -17,7 +17,12 @@ struct RadarView: View {
     @State private var historyRefreshGeneration = 0
     @State private var hasLoadedHistory = false
     @State var companyMetadata: [String: RadarCompanyMetadata] = [:]
-    @State var insiderPurchases: [String: [EDGARInsiderFiling]] = [:]
+    @State var insiderRows = RadarInsiderRows.restore()
+    @AppStorage(RadarInsiderRows.key) private var savedInsiders = Data()
+    var insiderPurchases: [String: [EDGARInsiderFiling]] {
+        insiderRows.filings().merging(livePurchases) { _, live in live }
+    }
+    @State var livePurchases: [String: [EDGARInsiderFiling]] = [:]
     @State var companyMetadataService = RadarCompanyMetadataService()
     @State private var selectedSignal: ScanResult?
     @State private var historyError: String?
@@ -97,6 +102,9 @@ struct RadarView: View {
             .task(id: "\(scenePhase)|\(insiderSymbols.joined(separator: ","))") {
                 await refreshInsiderPurchasesWhileActive()
             }
+            .onChange(of: insiderRows) { _, rows in
+                if let data = try? JSONEncoder().encode(rows) { savedInsiders = data }
+            }
             .task { await detectInitialCurrency() }
             .onChange(of: symbol) { _, newValue in
                 if selectedSignal?.symbol != newValue.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() {
@@ -125,12 +133,17 @@ struct RadarView: View {
     }
 
     var visibleSignals: [ScanResult] {
+        insiderRows.merge(shortlist, identities: historyInstrumentISINs)
+    }
+
+    var shortlist: [ScanResult] {
         RadarSignalSelection.shortlist(confirmed: recentSignals, watch: watchRows,
             quotes: lsStatus?.quoteMoves ?? [], limit: maxResults, identities: historyInstrumentISINs)
     }
 
     private func isEligibleSignal(_ signal: ScanResult) -> Bool {
-        if RadarWatchCandidates.isWatch(signal) { return visibleSignals.contains { $0.symbol == signal.symbol } }
+        guard visibleSignals.contains(where: { $0.symbol == signal.symbol }) else { return false }
+        if RadarWatchCandidates.isWatch(signal) || signal.isSavedWatch == true { return true }
         guard StatisticalCandleDetector.sources.contains(signal.signalSource) else { return false }
         if marketCycle?.purchaseSymbols.contains(signal.symbol) == true { return true }
         return RadarSignalSelection.hasVerifiedOrigin(signal, currentSymbols: verifiedEIXSymbols)
@@ -192,6 +205,10 @@ struct RadarView: View {
             errorMessage: historyError,
             isHistoryLoading: isHistoryLoading,
             emptyStateMessage: emptyRadarMessage,
+            onHide: { row in
+                insiderRows.hide(row, purchases: insiderPurchases[row.symbol] ?? [])
+                clearUnverifiedSelection()
+            },
             onSelect: { signal in
                 if chartSymbol == signal.symbol { chartRefreshID += 1 }
                 selectedSignal = signal
@@ -266,6 +283,7 @@ struct RadarView: View {
             historyInstrumentISINs = identities
             recentSignals = loaded
             watchRows = watch
+            insiderRows.refresh(shortlist)
             let visible = visibleSignals
             let savedCount = visible.filter { $0.isSavedWatch == true }.count
             let germanCount = visible.filter { RadarCompanyMetadata.listingCountry(for: $0.symbol) == "DE" }.count
@@ -279,7 +297,7 @@ struct RadarView: View {
                     $0.signalEpochMillis == selectedSignal.signalEpochMillis))
                 })
             }
-            if selectNewest, let latest = loaded.first {
+            if selectNewest, let latest = visible.first(where: { !RadarWatchCandidates.isWatch($0) && $0.isSavedWatch != true }) {
                 selectedSignal = latest
                 symbol = latest.symbol
             } else if selectedSignal == nil {

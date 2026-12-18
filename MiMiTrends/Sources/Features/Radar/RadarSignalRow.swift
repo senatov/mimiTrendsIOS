@@ -20,6 +20,7 @@ struct RadarSignalRow: View {
     let compact: Bool
     let isSelected: Bool
     let widths: RadarSignalColumnWidths
+    let onHide: (ScanResult) -> Void
     let onSelect: () -> Void
     let onShowCoverage: (RadarCoverageRequest) -> Void
 
@@ -46,11 +47,24 @@ struct RadarSignalRow: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(.default) { onSelect() }
         .radarChartMenu(symbol: signal.symbol, isin: instrumentISIN) {
-            Button("Copy search keyword", systemImage: "doc.on.doc") {
-                copy(RadarSearchKeyword.from(companyName: companyName, symbol: signal.symbol))
+            ControlGroup {
+                Button(isSelected ? "Refresh Radar Chart" : "Show in Radar Chart",
+                       systemImage: isSelected ? "arrow.clockwise" : "chart.xyaxis.line", action: onSelect)
+                Button("Copy Ticker", systemImage: "number") { copy(signal.symbol) }
+                Button("Copy Search Keyword", systemImage: "doc.on.doc") {
+                    copy(RadarSearchKeyword.from(companyName: companyName, symbol: signal.symbol))
+                }
+                if let instrumentISIN {
+                    Button("Copy ISIN", systemImage: "barcode") { copy(instrumentISIN) }
+                }
             }
-            Button("Copy ticker", systemImage: "number") { copy(signal.symbol) }
-            Button(isSelected ? "Refresh Radar Chart" : "Show in Radar Chart", systemImage: "chart.xyaxis.line", action: onSelect)
+            .controlGroupStyle(.compactMenu)
+            if let filing = insiderPurchases.first {
+                Divider()
+                Link("Open SEC Filing", destination: filing.documentURL)
+                Button("Remove from Radar", systemImage: "eye.slash", role: .destructive) { onHide(signal) }
+            }
+            Divider()
             Text(eventTiming)
         }
     }

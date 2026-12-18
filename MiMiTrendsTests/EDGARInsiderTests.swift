@@ -116,3 +116,30 @@ private actor EDGARStub {
         return (Data(text.utf8), response)
     }
 }
+
+extension RadarSignalSelectionTests {
+    func testInsiderSnapshotExpiresAndDismissalSurvivesRefresh() throws {
+        let start = Date(timeIntervalSince1970: 1_798_000_100)
+        let row = event("BRK-B", source: "Rapid rise", at: 100)
+        func filing(_ id: String, after seconds: Double) -> EDGARInsiderFiling {
+            let time = start.addingTimeInterval(seconds)
+            return EDGARInsiderFiling(id: id, symbol: row.symbol, owners: [], acceptedAt: time,
+                firstSeenAt: time, documentURL: URL(string: "https://www.sec.gov/")!,
+                isAmendment: false, isTradingPlan: false, purchases: [])
+        }
+        let first = filing("original", after: 0)
+        var rows = RadarInsiderRows()
+        rows.observe(row, purchases: [first], now: start)
+        let later = start.addingTimeInterval(7199)
+        rows.observe(row, purchases: [first], now: later)
+        XCTAssertEqual(rows.merge([], identities: [:], now: later).first?.isSavedWatch, true)
+        XCTAssertEqual(rows.merge([row], identities: [:], now: later), [row])
+        XCTAssertTrue(rows.merge([], identities: [:], now: start.addingTimeInterval(7200)).isEmpty)
+        rows.hide(row, purchases: [first], now: later)
+        rows = try JSONDecoder().decode(RadarInsiderRows.self, from: JSONEncoder().encode(rows))
+        rows.observe(row, purchases: [first], now: later)
+        XCTAssertTrue(rows.merge([row], identities: [:], now: later).isEmpty)
+        rows.observe(row, purchases: [filing("new", after: 7199), first], now: later)
+        XCTAssertEqual(rows.merge([], identities: [:], now: later).first?.symbol, row.symbol)
+    }
+}

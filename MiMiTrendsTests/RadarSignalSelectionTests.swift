@@ -365,7 +365,7 @@ final class RadarSignalSelectionTests: XCTestCase {
         XCTAssertTrue(visible().isEmpty)
     }
 
-    private func event(
+    func event(
         _ symbol: String, source: String, at epoch: Int64,
         change: Double = 1, window: String = "1m", dataStatus: String? = nil,
         anchor: Double = 100
