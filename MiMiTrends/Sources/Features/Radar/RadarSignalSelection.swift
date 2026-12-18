@@ -279,13 +279,17 @@ struct RadarInsiderRows: Codable, Equatable {
     }
 
     mutating func observe(_ row: ScanResult, purchases: [EDGARInsiderFiling], now: Date = .now) {
-        guard let seen = purchases.map(\.firstSeenAt).max() else { return }
-        if let old = entries[row.symbol], old.hidden, old.until > now,
-           purchases.allSatisfy({ filing in old.filings.contains { $0.id == filing.id } }) { return }
-        let until = seen.addingTimeInterval(7200)
-        if until > now {
-            entries[row.symbol] = Entry(row: row, filings: purchases, until: until, hidden: false)
+        guard let newest = EDGARInsiderFiling.newest(purchases) else { return }
+        let old = entries[row.symbol]
+        if let old, old.until > now, let previous = EDGARInsiderFiling.newest(old.filings) {
+            guard newest.acceptedAt >= previous.acceptedAt else { return }
+            if old.hidden && (newest.id == previous.id || newest.acceptedAt <= previous.acceptedAt) { return }
+            if newest.id == previous.id && newest.openInsiderCompany != nil && previous.openInsiderCompany == nil { return }
         }
+        let until = newest.firstSeenAt.addingTimeInterval(7200)
+        guard until > now else { return }
+        let current = row.isDisclosure ? newest.disclosureRow : row
+        entries[row.symbol] = Entry(row: current, filings: [newest], until: until, hidden: false)
     }
 
     mutating func hide(_ row: ScanResult, purchases: [EDGARInsiderFiling], now: Date = .now) {
@@ -304,8 +308,18 @@ struct RadarInsiderRows: Codable, Equatable {
     func merge(_ rows: [ScanResult], identities: [String: String], now: Date = .now) -> [ScanResult] {
         let active = entries.values.filter { $0.until > now }
         func key(_ row: ScanResult) -> String { RadarSignalSelection.instrumentKey(row, identities: identities) }
-        let hidden = Set(active.filter(\.hidden).map { key($0.row) })
-        let held = active.filter { !$0.hidden }.sorted { $0.until > $1.until }
+        var instruments = Set<String>()
+        let latest = active.sorted { lhs, rhs in
+            let left = lhs.filings.first
+            let right = rhs.filings.first
+            if left?.acceptedAt != right?.acceptedAt {
+                return (left?.acceptedAt ?? .distantPast) > (right?.acceptedAt ?? .distantPast)
+            }
+            if lhs.hidden != rhs.hidden { return lhs.hidden }
+            return left?.openInsiderCompany == nil && right?.openInsiderCompany != nil
+        }.filter { instruments.insert(key($0.row)).inserted }
+        let hidden = Set(latest.filter(\.hidden).map { key($0.row) })
+        let held = latest.filter { !$0.hidden }
         let reserved = Set(held.map { key($0.row) })
         let symbols = Set(held.map { $0.row.symbol })
         var seen = hidden
@@ -317,7 +331,7 @@ struct RadarInsiderRows: Codable, Equatable {
         for entry in held where !result.contains(where: { $0.symbol == entry.row.symbol }) &&
             seen.insert(key(entry.row)).inserted {
             var snapshot = entry.row
-            snapshot.isSavedWatch = true
+            if !snapshot.isDisclosure { snapshot.isSavedWatch = true }
             result.append(snapshot)
         }
         return result

@@ -80,7 +80,7 @@ struct RadarSignalRow: View {
             }
             HStack(spacing: 8) {
                 eventBadge
-                if !signal.symbol.hasPrefix("LS:") { eventSparkline }
+                if !signal.isDisclosure && !signal.symbol.hasPrefix("LS:") { eventSparkline }
                 Spacer(minLength: 4)
                 movement
                 windowText
@@ -105,7 +105,7 @@ struct RadarSignalRow: View {
                     eventBadge
                         .onTapGesture(perform: onSelect)
                     Spacer(minLength: 4)
-                    if !signal.symbol.hasPrefix("LS:") { eventSparkline.onTapGesture(perform: onSelect) }
+                    if !signal.isDisclosure && !signal.symbol.hasPrefix("LS:") { eventSparkline.onTapGesture(perform: onSelect) }
                     Button {
                         onShowCoverage(RadarCoverageRequest(symbol: signal.symbol, companyName: companyName))
                     } label: {
@@ -189,11 +189,11 @@ struct RadarSignalRow: View {
     }
 
     private var movement: some View {
-        Text("\(signal.windowChangePercent.formatted(.number.sign(strategy: .always()).precision(.fractionLength(2))))%")
+        Text(signal.isDisclosure ? "—" : "\(signal.windowChangePercent.formatted(.number.sign(strategy: .always()).precision(.fractionLength(2))))%")
             .font(tableTypography.font(size: tableTypography.size * 0.86).monospacedDigit())
             .foregroundStyle(signal.windowChangePercent < 0 ? tableColor(.fall) : tableColor(.rise))
             .lineLimit(1)
-            .help("Change over the \(signal.signalWindowLabel) event window, ending \(eventDate.formatted(date: .abbreviated, time: .shortened)).")
+            .help(signal.isDisclosure ? "No candle movement for a filing." : "Change over the \(signal.signalWindowLabel) event window, ending \(eventDate.formatted(date: .abbreviated, time: .shortened)).")
     }
 
     private var windowText: some View {
@@ -210,11 +210,13 @@ struct RadarSignalRow: View {
     }
 
     private var eventLabel: String {
+        if signal.isDisclosure { return insiderPurchases.first?.openInsiderCompany == nil ? "SEC" : "OpenInsider" }
         let label = RadarSignalPresentation.badge(for: signal)
         return signal.isRetained ? "\(label) · RECENT" : label
     }
 
     private var eventExplanation: String {
+        if signal.isDisclosure { return "Form 4 purchase. Price is the reported trade price." }
         if signal.signalSource == MultiHourRiseDetector.source {
             let anchor = signal.signalPrice.formatted(.number.precision(.fractionLength(2)))
             let close = signal.price.formatted(.number.precision(.fractionLength(2)))
@@ -239,7 +241,7 @@ struct RadarSignalRow: View {
     }
 
     private var eventColor: Color {
-        if isBouncing || isWatch { return tableColor(.signalBodyText) }
+        if signal.isDisclosure || isBouncing || isWatch { return tableColor(.signalBodyText) }
         if signal.signalSource.lowercased() == "tradable corridor" { return tableColor(.signalActionAccent) }
         return signal.windowChangePercent < 0 ? tableColor(.fall) : tableColor(.rise)
     }

@@ -36,6 +36,7 @@ targets:
       base:
         PRODUCT_NAME: mimiTrends-iOS
         PRODUCT_MODULE_NAME: MiMiTrends
+        INFOPLIST_FILE: MiMiTrends/Configuration/OpenInsider.plist
         INFOPLIST_KEY_CFBundleName: mimiTrends-iOS
         INFOPLIST_KEY_CFBundleDisplayName: mimiTrends-iOS
         INFOPLIST_KEY_NSHumanReadableCopyright: Copyright © 2026 Iakov Senatov

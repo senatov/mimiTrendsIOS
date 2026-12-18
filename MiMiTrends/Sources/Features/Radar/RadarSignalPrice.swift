@@ -8,6 +8,9 @@ enum RadarSignalPrice {
     }
 
     static func display(_ signal: ScanResult, rates: DisplayCurrencyRates?, currency: String) -> Presentation {
+        if signal.isDisclosure {
+            return Presentation(text: "—", explanation: "See Insider buy for the reported transaction price.", convertedAmount: nil)
+        }
         let sourceCurrency = signal.priceCurrency ?? "USD"
         let displayed = signal.currentPrice ?? signal.price
         let sourcePrice = displayed.formatted(.currency(code: sourceCurrency))

@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		01BF49AC6898BB89FA512BE2 /* VolumeStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF3401A2ABC36F2EF150C888 /* VolumeStatus.swift */; };
 		0542017E733B5D7FD7796722 /* RadarChartCursorOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE76798F6CCC00B1162716B4 /* RadarChartCursorOverlay.swift */; };
+		05D01489BF4193B7BAAC6576 /* OpenInsider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5115BBA818673B2AAA6CB7CC /* OpenInsider.swift */; };
 		0651BEACDCB7E2DCC0C81469 /* TradeImportReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53CC4B594079D6BAB938D718 /* TradeImportReportView.swift */; };
 		0706EAE57E05472207D993D4 /* RecentCoverageClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29149A54292DF51AF4B0242E /* RecentCoverageClientTests.swift */; };
 		07672723835730B00E657F7A /* DiscoveryRankingBatchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05D8C3C64AA6EC99640F853B /* DiscoveryRankingBatchTests.swift */; };
@@ -271,6 +272,7 @@
 		4E881CEA825392F15D059019 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		4E9DBC89710B0F21F227734A /* ScalableCSVImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScalableCSVImporter.swift; sourceTree = "<group>"; };
 		50748F16A78F3C42B993F374 /* DiscoveryRankingBatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoveryRankingBatch.swift; sourceTree = "<group>"; };
+		5115BBA818673B2AAA6CB7CC /* OpenInsider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenInsider.swift; sourceTree = "<group>"; };
 		517EEB88A6A2636A58C09DFB /* RadarChartPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarChartPreview.swift; sourceTree = "<group>"; };
 		5235DFF6ECD25F329C365833 /* RadarActivityBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarActivityBanner.swift; sourceTree = "<group>"; };
 		53CC4B594079D6BAB938D718 /* TradeImportReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TradeImportReportView.swift; sourceTree = "<group>"; };
@@ -786,6 +788,7 @@
 			children = (
 				56972809662212129CBEE4F5 /* EDGARInsiderFiling.swift */,
 				04C3E5172AC834B0EE71D4DC /* EDGARInsiderService.swift */,
+				5115BBA818673B2AAA6CB7CC /* OpenInsider.swift */,
 			);
 			path = EDGAR;
 			sourceTree = "<group>";
@@ -968,6 +971,7 @@
 				E600D8D5DA566771C38473CC /* MiminaviInfo1Source.swift in Sources */,
 				7C0D33CE29B686B800574331 /* MinuteBar.swift in Sources */,
 				0CBE9E77F979E294AFEC70D8 /* MultiHourRiseDetector.swift in Sources */,
+				05D01489BF4193B7BAAC6576 /* OpenInsider.swift in Sources */,
 				38BFB1924666A888EF226104 /* ProcessResourceSampler.swift in Sources */,
 				AD8DE8D44857CF937DBD5B8E /* ProviderCredentialStore.swift in Sources */,
 				AF13818E0D1DBE9C106E730D /* ProviderEndpoint.swift in Sources */,
@@ -1201,6 +1205,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = MiMiTrends/Configuration/MacDebug.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = MiMiTrends/Configuration/OpenInsider.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "mimiTrends-iOS";
 				INFOPLIST_KEY_CFBundleName = "mimiTrends-iOS";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Iakov Senatov";
@@ -1326,6 +1331,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = MiMiTrends/Configuration/MacAppStore.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = MiMiTrends/Configuration/OpenInsider.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "mimiTrends-iOS";
 				INFOPLIST_KEY_CFBundleName = "mimiTrends-iOS";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Iakov Senatov";

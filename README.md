@@ -24,11 +24,15 @@ While the app is active, Radar scans a pool of up to 255 US and German shares se
 
 Open Radar during market hours to scan automatically. No API key or webhook secret is required.
 
-### SEC insider purchases in Radar
+### Insider purchases in Radar
 
 Radar checks visible US symbols and the selected US chart in [SEC EDGAR](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) on iPad and Mac while the app is active. The **Insider buy** badge opens non-derivative Form 4/4-A purchases (code P) from the last seven days. It shows the reporting owners, trade date, price and shares as filed, SEC acceptance time, first observation by this installation, trading-plan disclosure, footnotes, and the original filing. Code P covers both exchange and private purchases. Grants, sales, and option exercises do not qualify for the badge. No SEC account is required.
 
-Radar keeps an existing row for two hours from the first observation of a purchase filing, even across restarts. If the row drops out of the current ranking, **SAVED** marks the earlier observation. After two hours the usual ranking applies. Rechecking the same filing does not restart the timer.
+Radar also checks the [OpenInsider screener](http://openinsider.com/screener?fd=3&td=0&xp=1&vl=25&sic1=-1&sicl=100&sich=9999&isceo=1&iscfo=1&grp=0&sortcol=0&cnt=100&page=1) every five minutes while active. It reads the first 100 CEO and CFO purchases of at least $25,000, excluding funds. It filters the filing timestamp in New York time to the last six hours, regardless of trade date. OpenInsider uses HTTP. Its summaries are unverified until matched with SEC data. Check the original HTTPS filing for exact prices, quantities and amendments.
+
+An OpenInsider discovery can appear on its own without a price signal. Dashes indicate missing market data. The row merges with an existing instrument by ticker or known ISIN. Radar uses the latest publication time, preferring EDGAR on ties. The same SEC accession shares a first-seen timestamp across sources.
+
+Radar keeps a row for two hours from the first observation of a purchase filing, even across restarts. If the row drops out of the current ranking, **SAVED** marks the earlier observation. After two hours the usual ranking applies. Rechecking the same filing does not restart the timer.
 
 Right-click or touch and hold an insider row and choose **Remove from Radar** to hide it while the current filing remains relevant (at least two hours and through its seven-day SEC window). A newly detected purchase filing can bring it back. The watchlist and signal history stay intact.
 

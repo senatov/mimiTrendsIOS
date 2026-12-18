@@ -16,11 +16,12 @@ struct EDGARInsiderFiling: Codable, Sendable, Equatable, Identifiable {
     let symbol: String
     let owners: [String]
     let acceptedAt: Date
-    let firstSeenAt: Date
+    var firstSeenAt: Date
     let documentURL: URL
     let isAmendment: Bool
     let isTradingPlan: Bool
     let purchases: [EDGARInsiderPurchase]
+    var openInsiderCompany: String?
 
     static func parse(
         _ data: Data, id: String, acceptedAt: Date, firstSeenAt: Date, documentURL: URL

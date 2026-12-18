@@ -40,6 +40,7 @@ struct RadarSignalList: View {
         #endif
     }
     private var watchCount: Int { signals.filter(RadarWatchCandidates.isWatch).count }
+    private var disclosureCount: Int { signals.filter(\.isDisclosure).count }
     private var germanCount: Int {
         signals.filter { RadarCompanyMetadata.listingCountry(for: $0.symbol) == "DE" }.count
     }
@@ -207,9 +208,12 @@ struct RadarSignalList: View {
     private var radarHeading: some View {
         HStack(spacing: 10) {
             radarTitle
-            Text("\(signals.count - watchCount) SIGNALS · \(watchCount) WATCH")
+            Text("\(signals.count - watchCount - disclosureCount) SIGNALS · \(watchCount) WATCH")
                 .font(.system(.caption, design: .monospaced).weight(.medium))
                 .foregroundStyle(tableColor(.signalMutedText))
+            if disclosureCount > 0 {
+                Text("· SEC \(disclosureCount)").font(.caption.monospaced())
+            }
             Text("· DE \(germanCount)")
                 .font(.system(.caption, design: .monospaced).weight(.medium))
                 .foregroundStyle(tableColor(.signalMutedText))

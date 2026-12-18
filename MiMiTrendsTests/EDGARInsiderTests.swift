@@ -143,3 +143,62 @@ extension RadarSignalSelectionTests {
         XCTAssertEqual(rows.merge([], identities: [:], now: later).first?.symbol, row.symbol)
     }
 }
+
+final class OpenInsiderTests: XCTestCase {
+    private func row(time: String, kind: String = "P - Purchase", value: String = "+$35,000") -> String {
+        """
+        <tr><td>M</td><td><div><a href="http://www.sec.gov/Archives/edgar/data/123/000123456726000111/xslF345X03/file.xml">2026-07-14 \(time)</a></div></td>
+        <td>2026-07-10</td><td><b><a href="/BRK.B">BRK.B</a></b></td><td><a href="/BRK.B">A &amp; B</a></td>
+        <td><a title="owner">Smith</a></td><td>CFO</td><td>\(kind)</td><td>$35.00</td><td>+1,000</td>
+        <td>5,000</td><td>+25%</td><td>\(value)</td><td></td></tr>
+        """
+    }
+
+    func testRollingWindowUsesEasternFilingTimeAndLatestPurchase() throws {
+        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-07-14T20:00:00Z"))
+        let html = row(time: "15:30:00") + row(time: "13:15:00") + row(time: "15:59:00", kind: "S - Sale")
+        let filings = OpenInsider.parse(html, now: now)
+        XCTAssertEqual(filings.count, 1)
+        let latest = try XCTUnwrap(filings.first)
+        XCTAssertEqual(latest.acceptedAt, now.addingTimeInterval(-1800))
+        XCTAssertEqual(latest.symbol, "BRK-B")
+        XCTAssertEqual(latest.id, "0001234567-26-000111")
+        XCTAssertEqual(latest.documentURL.scheme, "https")
+        XCTAssertEqual(latest.openInsiderCompany, "A & B")
+        XCTAssertEqual(latest.purchases.first?.value, 35000)
+        XCTAssertTrue(OpenInsider.parse(row(time: "09:59:59") + row(time: "16:00:01")
+            + row(time: "15:00:00", value: "+$24,999"), now: now).isEmpty)
+    }
+
+    func testLatestFilingWinsAcrossListingsEvenWhenOlderTickerIsRanked() throws {
+        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-07-14T20:00:00Z"))
+        let oldHTML = row(time: "10:30:00").replacingOccurrences(of: "BRK.B", with: "ALT")
+            .replacingOccurrences(of: "000111", with: "000110")
+        let filings = OpenInsider.parse(oldHTML + row(time: "15:00:00"), now: now)
+        XCTAssertEqual(filings.count, 2)
+        var rows = RadarInsiderRows()
+        for filing in filings { rows.observe(filing.disclosureRow, purchases: [filing], now: now) }
+        let identities = ["ALT": "US0846707026", "BRK-B": "US0846707026"]
+        let ranked = try XCTUnwrap(filings.last).disclosureRow
+        XCTAssertEqual(rows.merge([ranked], identities: identities, now: now).map(\.symbol), ["BRK-B"])
+    }
+
+    func testCrossSourceOrderAndDismissal() throws {
+        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-07-14T20:00:00Z"))
+        let summary = try XCTUnwrap(OpenInsider.parse(row(time: "15:30:00"), now: now).first)
+        var primary = summary
+        primary.openInsiderCompany = nil
+        let older = try XCTUnwrap(OpenInsider.parse(row(time: "11:00:00"), now: now).first)
+        XCTAssertEqual(EDGARInsiderFiling.newest([primary, summary]), primary)
+        XCTAssertEqual(EDGARInsiderFiling.newest([summary, older]), summary)
+        var rows = RadarInsiderRows()
+        for filing in [summary, primary, older, summary] {
+            rows.observe(filing.disclosureRow, purchases: [filing], now: now)
+        }
+        XCTAssertEqual(rows.filings(now: now)["BRK-B"], [primary])
+        XCTAssertEqual(rows.merge([summary.disclosureRow], identities: [:], now: now).count, 1)
+        rows.hide(primary.disclosureRow, purchases: [primary], now: now)
+        rows.observe(summary.disclosureRow, purchases: [summary], now: now)
+        XCTAssertTrue(rows.merge([], identities: [:], now: now).isEmpty)
+    }
+}

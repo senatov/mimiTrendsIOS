@@ -18,6 +18,27 @@ extension RadarView {
         return [selected] + visible.filter { $0 != selected }
     }
 
+    func discoverInsiderPurchases() async {
+        guard scenePhase == .active, ProcessInfo.processInfo.environment["MIMITRENDS_TEST_HOST"] != "1" else { return }
+        while !Task.isCancelled {
+            do {
+                let filings = try await EDGARInsiderService.shared.openInsiderPurchases()
+                guard !Task.isCancelled else { return }
+                let ranked = shortlist
+                for filing in filings {
+                    let row = ranked.first { $0.symbol == filing.symbol } ?? filing.disclosureRow
+                    let candidates = [filing] + (livePurchases[filing.symbol] ?? [])
+                    insiderRows.observe(row, purchases: candidates)
+                }
+                AppDiagnostics.shared.record(.info, "OpenInsider", "discovery", "symbols=\(filings.count)")
+            } catch {
+                guard !Task.isCancelled else { return }
+                AppDiagnostics.shared.record(.warning, "OpenInsider", "discovery-failed", error.localizedDescription)
+            }
+            do { try await Task.sleep(for: .seconds(300)) } catch { return }
+        }
+    }
+
     func refreshInsiderPurchasesWhileActive() async {
         guard scenePhase == .active else { return }
         let targets = insiderSymbols

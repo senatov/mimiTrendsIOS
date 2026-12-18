@@ -42,6 +42,8 @@ private struct RadarInsiderPurchaseDetails: View {
                     .foregroundStyle(.secondary)
                 ForEach(filings) { filing in
                     Section {
+                        Text(filing.openInsiderCompany == nil ? "Source: SEC EDGAR" : "Source: OpenInsider · HTTP summary")
+                            .font(.caption).foregroundStyle(.secondary)
                         ForEach(filing.purchases) { trade in
                             VStack(alignment: .leading, spacing: 4) {
                                 if !trade.security.isEmpty { Text(trade.security).font(.headline) }

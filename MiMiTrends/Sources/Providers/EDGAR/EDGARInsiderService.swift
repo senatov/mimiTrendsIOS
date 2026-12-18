@@ -113,12 +113,17 @@ actor EDGARInsiderService {
         return results
     }
 
+    static func filingIndex(cik: Int, accession: String) -> URL? {
+        guard cik > 0, accession.wholeMatch(of: /[0-9]{10}-[0-9]{2}-[0-9]{6}/) != nil else { return nil }
+        let folder = accession.replacingOccurrences(of: "-", with: "")
+        return URL(string: "https://www.sec.gov/Archives/edgar/data/\(cik)/\(folder)/\(accession)-index.htm")
+    }
+
     static func filingURLs(cik: Int, accession: String, primaryDocument: String) -> (xml: URL, index: URL)? {
-        guard accession.range(of: "^[0-9]{10}-[0-9]{2}-[0-9]{6}$", options: .regularExpression) != nil,
+        guard let index = filingIndex(cik: cik, accession: accession),
               let name = primaryDocument.split(separator: "/").last,
               name.range(of: "^[a-zA-Z0-9_.-]+\\.[xX][mM][lL]$", options: .regularExpression) != nil else { return nil }
-        let directory = URL(string: "https://www.sec.gov/Archives/edgar/data/\(cik)/\(accession.replacingOccurrences(of: "-", with: ""))/")!
-        return (directory.appending(path: String(name)), directory.appending(path: "\(accession)-index.htm"))
+        return (index.deletingLastPathComponent().appending(path: String(name)), index)
     }
 
     private func request(_ url: URL) async throws -> Data {
@@ -137,6 +142,21 @@ actor EDGARInsiderService {
             throw EDGARInsiderError.httpStatus(status)
         }
         return data
+    }
+
+    func openInsiderPurchases() async throws -> [EDGARInsiderFiling] {
+        let filings = try await OpenInsider.fetch()
+        var results: [EDGARInsiderFiling] = []
+        for var filing in filings {
+            if let seen = firstSeen[filing.id] {
+                filing.firstSeenAt = Date(timeIntervalSince1970: seen)
+            } else {
+                firstSeen[filing.id] = filing.firstSeenAt.timeIntervalSince1970
+            }
+            results.append(filing)
+        }
+        if !results.isEmpty { saveFirstSeen(now: .now) }
+        return results
     }
 
     private func saveFirstSeen(now: Date) {
