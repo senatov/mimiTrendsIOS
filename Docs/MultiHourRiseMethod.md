@@ -1,5 +1,7 @@
 # Multi-hour rise in Radar
 
+> Historical detector. For current Radar signals see [Radar mathematical methods](RadarMathematicalMethods.md).
+
 Radar checks the TradingView most-volatile stock universe for both the US and
 Germany. After the first hour of regular trading, a separate rising-stock query
 refreshes every 10 minutes. It reserves up to 24 places in the 255-symbol Yahoo
