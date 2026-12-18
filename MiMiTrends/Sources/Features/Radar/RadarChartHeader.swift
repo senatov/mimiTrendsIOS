@@ -34,14 +34,15 @@ struct RadarChartHeader: View {
             }
             .padding(.vertical, 4)
             if let event = eventBar {
+                let volume = event.volumeStatus == .missing ? "unavailable" : Int(event.volume).formatted()
                 let direction = event.close > event.open ? "↑" : event.close < event.open ? "↓" : "→"
                 let time = Date(timeIntervalSince1970: TimeInterval(event.minuteEpochSeconds))
                     .formatted(date: .abbreviated, time: .shortened)
-                Text("Event candle \(time) \(direction) · O \(event.open.formatted(.number.precision(.fractionLength(2)))) · H \(event.high.formatted(.number.precision(.fractionLength(2)))) · L \(event.low.formatted(.number.precision(.fractionLength(2)))) · C \(event.close.formatted(.number.precision(.fractionLength(2)))) · Volume \(Int(event.volume).formatted())")
+                Text("Event candle \(time) \(direction) · O \(event.open.formatted(.number.precision(.fractionLength(2)))) · H \(event.high.formatted(.number.precision(.fractionLength(2)))) · L \(event.low.formatted(.number.precision(.fractionLength(2)))) · C \(event.close.formatted(.number.precision(.fractionLength(2)))) · Volume \(volume)")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityLabel("Event candle \(time), \(direction == "↑" ? "up" : direction == "↓" ? "down" : "flat"). Open \(event.open), high \(event.high), low \(event.low), close \(event.close), volume \(Int(event.volume))")
+                    .accessibilityLabel("Event candle \(time), \(direction == "↑" ? "up" : direction == "↓" ? "down" : "flat"). Open \(event.open), high \(event.high), low \(event.low), close \(event.close), volume \(volume)")
                 if let turnover = signal?.recentTurnover {
                     Text("30-minute turnover \(turnover.formatted(.currency(code: signal?.priceCurrency ?? "USD")))")
                         .font(.caption.monospacedDigit())

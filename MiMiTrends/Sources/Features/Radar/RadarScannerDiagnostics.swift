@@ -75,7 +75,7 @@ struct RadarScannerDiagnostics: View {
             } else {
                 candidateRows
             }
-            Text("US pre-market price signals have no volume confirmation. Other candle signals require reported volume. German Yahoo candles are delayed by about 15 minutes.")
+            Text("Price signals do not require volume. German Yahoo candles are delayed by about 15 minutes.")
                 .font(.caption2).foregroundStyle(color(.sourceMutedText))
         }
         .foregroundStyle(color(.sourceBodyText))

@@ -10,6 +10,7 @@ struct RadarView: View {
     @Binding var workspace: String
     let onManageWatchlist: () -> Void
     let onOpenProviderSettings: () -> Void
+    @State var quoteJumps: [String: ScanResult] = [:]
     @State var venueQuotes: [String: RadarMidpoint] = [:]
     @State var brokerQuotes: [String: RadarMidpoint] = [:]
     #if os(macOS) && (DEBUG || DEVELOPER_ID_DMG)
@@ -62,7 +63,7 @@ struct RadarView: View {
                             symbol: chartSymbol,
                             companyName: chartCompanyName,
                             companyMetadata: companyMetadata[chartSymbol.uppercased()],
-                            signal: selectedSignal?.isDisclosure == true ? nil : selectedSignal,
+                            signal: selectedSignal?.isDisclosure == true || selectedSignal?.dataStatus == "MIDPOINT_JUMP" ? nil : selectedSignal,
                             insiderPurchases: insiderPurchases[chartSymbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()] ?? [],
                             candidateISIN: marketCycle?.instrumentISINs[chartSymbol]
                                 ?? historyInstrumentISINs[chartSymbol],
@@ -116,10 +117,12 @@ struct RadarView: View {
             }
             .task(id: "\(scenePhase)|\(providerConfigurationRevision)") {
                 venueQuotes = [:]
+                quoteJumps = [:]
                 await followQuotes(broker: false)
             }
             .task(id: "\(scenePhase)|\(brokerEnabled)") {
                 brokerQuotes = [:]
+                quoteJumps = quoteJumps.filter { !$0.value.signalSource.hasPrefix("SC ") }
                 if brokerEnabled { await followQuotes(broker: true) }
             }
             .task(id: scenePhase) { await discoverInsiderPurchases() }
@@ -155,13 +158,16 @@ struct RadarView: View {
     }
 
     var shortlist: [ScanResult] {
-        RadarSignalSelection.shortlist(confirmed: recentSignals, watch: watchRows,
+        let cutoff = Int64(Date().timeIntervalSince1970 * 1000) - 90_000
+        let active = quoteJumps.values.filter { $0.signalEpochMillis >= cutoff }
+        let ranked = (recentSignals + active).sorted { $0.signalEpochMillis > $1.signalEpochMillis }
+        return RadarSignalSelection.shortlist(confirmed: ranked, watch: watchRows,
             quotes: lsStatus?.quoteMoves ?? [], limit: maxResults, identities: historyInstrumentISINs)
     }
 
     private func isEligibleSignal(_ signal: ScanResult) -> Bool {
         guard visibleSignals.contains(where: { $0.symbol == signal.symbol }) else { return false }
-        if signal.isDisclosure || RadarWatchCandidates.isWatch(signal) || signal.isSavedWatch == true { return true }
+        if signal.dataStatus == "MIDPOINT_JUMP" || signal.isDisclosure || RadarWatchCandidates.isWatch(signal) || signal.isSavedWatch == true { return true }
         guard StatisticalCandleDetector.sources.contains(signal.signalSource) else { return false }
         if marketCycle?.purchaseSymbols.contains(signal.symbol) == true { return true }
         return RadarSignalSelection.hasVerifiedOrigin(signal, currentSymbols: verifiedEIXSymbols)
@@ -286,7 +292,7 @@ struct RadarView: View {
                             symbol: symbol, fromEpochSeconds: evaluationTime - 600,
                             throughEpochSeconds: evaluationTime - 60, limit: 10
                         )
-                        latestBars[symbol] = bars?.last { $0.isValid && $0.volumeStatus == .reported && $0.volume > 0 }
+                        latestBars[symbol] = bars?.last { $0.isValid }
                     }
                 }
                 let confirmed = RadarSignalSelection.displayHistory(
@@ -303,6 +309,7 @@ struct RadarView: View {
             historyInstrumentISINs = identities
             recentSignals = loaded
             watchRows = watch
+            quoteJumps = quoteJumps.filter { $0.value.signalEpochMillis >= Int64(Date().timeIntervalSince1970 * 1000) - 90_000 }
             insiderRows.refresh(shortlist)
             let visible = visibleSignals
             let savedCount = visible.filter { $0.isSavedWatch == true }.count

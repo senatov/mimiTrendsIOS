@@ -242,18 +242,18 @@ struct YahooRadarSource: Sendable {
               let opens = quote["open"] as? [Any],
               let highs = quote["high"] as? [Any],
               let lows = quote["low"] as? [Any],
-              let closes = quote["close"] as? [Any],
-              let volumes = quote["volume"] as? [Any] else {
+              let closes = quote["close"] as? [Any] else {
             throw RadarSourceError.invalidResponse
         }
-        let count = min(timestamps.count, opens.count, highs.count, lows.count, closes.count, volumes.count)
+        let volumes = quote["volume"] as? [Any] ?? []
+        let count = min(timestamps.count, opens.count, highs.count, lows.count, closes.count)
         guard count <= maximumBars else { throw RadarSourceError.invalidResponse }
         return (0..<count).compactMap { index in
             guard let open = (opens[index] as? NSNumber)?.doubleValue,
                   let high = (highs[index] as? NSNumber)?.doubleValue,
                   let low = (lows[index] as? NSNumber)?.doubleValue,
                   let close = (closes[index] as? NSNumber)?.doubleValue else { return nil }
-            let reported = (volumes[index] as? NSNumber)?.doubleValue
+            let reported = index < volumes.count ? (volumes[index] as? NSNumber)?.doubleValue : nil
             let bar = MinuteBar(
                 symbol: symbol,
                 minuteEpochSeconds: timestamps[index].int64Value / 60 * 60,

@@ -4,6 +4,7 @@ struct RadarMidpoint: Sendable, Equatable {
     let source: String
     let price: Double
     let time: Date
+    var venue: String? = nil
 
     func converted(rates: DisplayCurrencyRates?, currency: String) -> Double? {
         currency == "EUR" ? price : rates?.convert(price, from: "EUR", to: currency)
@@ -32,7 +33,7 @@ struct RadarMidpoint: Sendable, Equatable {
             #if os(macOS) && (DEBUG || DEVELOPER_ID_DMG)
             let quote = try await ScalableCLI.quote(isin: isin)
             guard !quote.outdated, quote.currency == "EUR", let time = quote.quotedAt else { return nil }
-            return Self(source: "SC", price: quote.midPrice, time: time)
+            return Self(source: "SC", price: quote.midPrice, time: time, venue: quote.venue)
             #else
             return nil
             #endif
@@ -66,6 +67,7 @@ extension RadarView {
         guard scenePhase == .active, ProcessInfo.processInfo.environment["MIMITRENDS_TEST_HOST"] != "1" else { return }
         var attempted: [String: Date] = [:]
         var cursor = 0
+        var history = QuoteJumpHistory()
         while !Task.isCancelled {
             let targets = quoteTargets
             let primary = Array(targets.prefix(3))
@@ -85,6 +87,14 @@ extension RadarView {
                         var values = broker ? brokerQuotes : venueQuotes
                         values = values.filter { $0.value.usable(at: Date(), after: 0) }
                         if quote.time > (values[isin]?.time ?? .distantPast) { values[isin] = quote }
+                        let symbol = (visibleSignals + watchRows).first {
+                            ($0.instrumentISIN ?? marketCycle?.instrumentISINs[$0.symbol] ?? historyInstrumentISINs[$0.symbol]) == isin
+                        }?.symbol ?? marketCycle?.candidates.first { $0.isin == isin }?.symbol
+                        if let symbol, let jump = history.record(quote, isin: isin, symbol: symbol,
+                                                               settings: RadarScanPreferencesStore.load()),
+                           jump.signalEpochMillis > (quoteJumps[isin]?.signalEpochMillis ?? 0) {
+                            quoteJumps[isin] = jump
+                        }
                         if broker { brokerQuotes = values } else { venueQuotes = values }
                     }
                 } catch RadarSourceError.rateLimited {
@@ -121,5 +131,47 @@ struct RadarPriceCell: View {
                 Text(fallback.text).help(fallback.explanation)
             }
         }.monospacedDigit()
+    }
+}
+
+/// Compare a single venue's latest log return with its own recent, time-scaled increments.
+struct QuoteJumpHistory {
+    private var samples: [String: [RadarMidpoint]] = [:]
+
+    mutating func record(_ point: RadarMidpoint, isin: String, symbol: String,
+                         settings: RadarScanPreferences) -> ScanResult? {
+        let key = [point.source, point.venue ?? "", isin].joined(separator: "|")
+        samples = samples.filter { point.time.timeIntervalSince($0.value.last?.time ?? .distantPast) < 600 }
+        var rows = samples[key] ?? []
+        guard point.price.isFinite, point.price > 0, point.time > (rows.last?.time ?? .distantPast) else { return nil }
+        if point.time.timeIntervalSince(rows.last?.time ?? .distantPast) > 90 { rows.removeAll() }
+        samples[key] = Array(rows.suffix(59)) + [point]
+        guard let last = rows.last, point.price >= settings.minimumPrice else { return nil }
+        let seconds = point.time.timeIntervalSince(last.time)
+        let change = (point.price / last.price - 1) * 100
+        guard seconds >= 5, change >= settings.risePercent || change <= -settings.crashPercent else { return nil }
+        let baseline = zip(rows, rows.dropFirst()).compactMap { a, b -> Double? in
+            let elapsed = b.time.timeIntervalSince(a.time)
+            guard elapsed >= 5 else { return nil }
+            return log(b.price / a.price) / sqrt(elapsed)
+        }
+        guard baseline.count >= 12 else { return nil }
+        func median(_ values: [Double]) -> Double {
+            let sorted = values.sorted()
+            return (sorted[(sorted.count - 1) / 2] + sorted[sorted.count / 2]) / 2
+        }
+        let center = median(baseline)
+        let scale = median(baseline.map { abs($0 - center) }) / 0.6745
+        let deviation = log(point.price / last.price) / sqrt(seconds) - center
+        guard deviation * change > 0, abs(deviation) >= 3.5 * scale else { return nil }
+        let stamp = Int64(point.time.timeIntervalSince1970 * 1000)
+        var row = ScanResult(symbol: symbol, price: point.price, priceCurrency: "EUR", anomalyScore: abs(change),
+            priceAnomaly: nil, volumeAnomaly: nil, rangeAnomaly: nil, relativeVolume: nil,
+            candleBodyRatio: 0, windowChangePercent: change, windowVolume: 0, sessionVolume: 0,
+            sessionTurnover: 0, signalAgeMinutes: 0, signalSource: point.source + " quote jump",
+            updatedAtMillis: stamp, dataStatus: "MIDPOINT_JUMP", signalWindowLabel: "\(Int(seconds))s",
+            signalPrice: last.price, signalEpochMillis: stamp)
+        row.instrumentISIN = isin
+        return row
     }
 }

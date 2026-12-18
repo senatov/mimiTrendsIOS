@@ -295,7 +295,7 @@ final class StatisticalCandleTests: XCTestCase {
                                                 observed: now, settings: RadarScanPreferences())
     }
 
-    func testSharpBodiesNeedHistoryAndVolumeInBothDirections() throws {
+    func testSharpBodiesNeedHistoryButNotElevatedVolumeInBothDirections() throws {
         let prior = (-400 ..< -100).map { bar($0) }
         for close in [102.0, 98.0] {
             let candle = bar(0, close: close, volume: 20_000)
@@ -305,7 +305,7 @@ final class StatisticalCandleTests: XCTestCase {
             XCTAssertEqual(signal.relativeVolume, 2)
             XCTAssertEqual(signal.signalWindowLabel, "1m")
             XCTAssertNil(detect([candle], Array(prior.prefix(100))))
-            XCTAssertNil(detect([bar(0, close: close)], prior))
+            XCTAssertNotNil(detect([bar(0, close: close)], prior))
             XCTAssertNil(detect([bar(0, close: close, volume: 20_000, wick: 4)], prior))
             XCTAssertNil(detect([candle, bar(1)], prior))
             XCTAssertNil(detect([candle], (-400 ..< -100).map { bar($0, close: 103) }))
@@ -335,5 +335,43 @@ final class StatisticalCandleTests: XCTestCase {
         let result = StatisticalCandleDetector.clean([bar(1), bar(0), bar(0), bar(2)], symbol: "AMD",
             from: bar(0).minuteEpochSeconds, until: bar(2).minuteEpochSeconds)
         XCTAssertEqual(result, [bar(0), bar(1)])
+    }
+}
+
+extension StatisticalCandleTests {
+    func testReversalWithoutVolumeAndMissingYahooArray() throws {
+        let quote = ["open": [99, 98, 98.6], "high": [100, 98.6, 99.3],
+                     "low": [98, 98, 98.6], "close": [100, 98, 99.3]]
+        let result: [String: Any] = ["meta": ["currency": "USD"], "timestamp": [1800000000, 1800000060, 1800000120],
+                                     "indicators": ["quote": [quote]]]
+        let rows = try YahooRadarSource.decodeBars(["chart": ["result": [result]]], symbol: "AMD")
+        XCTAssertEqual(rows.count, 3)
+        XCTAssertTrue(rows.allSatisfy { $0.volumeStatus == .missing })
+        let prior = (-400 ..< -100).map { bar($0) }
+        let signal = try XCTUnwrap(detect(rows, prior))
+        XCTAssertEqual(signal.signalSource, DirectionalChange.rebound)
+        XCTAssertEqual(signal.signalWindowLabel, "1m")
+        XCTAssertEqual(signal.signalPrice, 98)
+        XCTAssertEqual(RadarSignalSelection.displayHistory([signal], since: 0, limit: 3,
+            nowMillis: signal.signalEpochMillis + 60_000).count, 1)
+        let pullback = try XCTUnwrap(detect([bar(0), bar(1, close: 102), bar(2, close: 101.6),
+                                            bar(3, close: 100.9)], prior))
+        XCTAssertEqual(pullback.signalSource, DirectionalChange.pullback)
+        XCTAssertEqual(pullback.signalWindowLabel, "2m")
+        XCTAssertTrue(DirectionalChange.legs(Array(rows.prefix(2)), settings: .init()).isEmpty)
+        XCTAssertTrue(DirectionalChange.legs([bar(0), bar(1, close: 98), bar(2, close: 98.4)], settings: .init()).isEmpty)
+        XCTAssertTrue(DirectionalChange.legs([bar(0), bar(1, close: 98), bar(3, close: 99.5)], settings: .init()).isEmpty)
+    }
+
+    func testQuoteJumpUsesOnlySameVenueHistory() {
+        var history = QuoteJumpHistory()
+        func record(_ index: Int, _ price: Double, _ venue: String) -> ScanResult? {
+            history.record(RadarMidpoint(source: venue, price: price, time: Date(timeIntervalSince1970: Double(index * 20))),
+                           isin: "US4581401001", symbol: "INTC", settings: .init())
+        }
+        for i in 0...12 { XCTAssertNil(record(i, 100, "L&S")) }
+        XCTAssertNil(record(13, 101, "SC"))
+        XCTAssertEqual(record(13, 101, "L&S")?.signalWindowLabel, "20s")
+        XCTAssertNil(record(20, 105, "L&S"))
     }
 }

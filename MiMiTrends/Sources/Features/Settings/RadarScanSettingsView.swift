@@ -49,16 +49,16 @@ struct RadarScanSettingsView: View {
     }
 
     private var crashDescription: String {
-        "The short drop threshold also applies to a single red candle. Radar requires an unusually large body and elevated volume. The two time windows apply to L&S quotes in Sources."
+        "The short drop threshold also applies to a single red candle. Radar also detects a pullback that retraces at least half the preceding rise. Volume is optional."
     }
 
     private var riseGroup: some View {
         section("Sharp rises") {
-            Text("A completed one-minute candle must rank in the top 2% by absolute body return and reach 1.25 times the median volume. The quote window applies to L&S in Sources.")
+            Text("Sharp bodies and rebounds must rank in the top 2% of earlier moves of the same duration. A rebound must recover at least half the preceding drop.")
                 .font(.body.weight(.light))
                 .foregroundStyle(TrendsColors.supportingInk)
             doubleRow("Minimum rise", value: $draft.risePercent, range: 0.05...20, step: 0.05, unit: "%")
-            intRow("Quote window", value: $draft.riseWindowMinutes, range: 3...15, unit: "min")
+            intRow("Rebound and quote window", value: $draft.riseWindowMinutes, range: 3...15, unit: "min")
         }
     }
 
@@ -70,15 +70,13 @@ struct RadarScanSettingsView: View {
             doubleRow("Minimum rise", value: $draft.sustainedMovePercent, range: 0.1...20, step: 0.1, unit: "%")
             intRow("Trend window", value: $draft.sustainedMoveWindowMinutes, range: 30...360, unit: "min")
             doubleRow("Maximum pullback", value: $draft.smoothRiseMaximumPullbackPercent, range: 0.1...5, step: 0.05, unit: "%")
-            amountRow("Window turnover", value: $draft.sustainedMoveMinimumTurnover)
         }
     }
 
     private var qualityGroup: some View {
         section("Shared quality checks") {
             doubleRow("Minimum price", value: $draft.minimumPrice, range: 0...10_000, step: 0.5, unit: "")
-            amountRow("30-minute turnover", value: $draft.minimumTurnover)
-            Text("Turnover uses the instrument's source currency. Saved thresholds apply to the next automatic candle scan.")
+            Text("Saved thresholds apply to the next automatic candle scan.")
                 .font(.body.weight(.light))
                 .foregroundStyle(TrendsColors.supportingInk)
             HStack {
@@ -140,17 +138,5 @@ struct RadarScanSettingsView: View {
             }
         }
         .accessibilityLabel(title)
-    }
-
-    private func amountRow(_ title: String, value: Binding<Double>) -> some View {
-        HStack {
-            Text(title)
-            Spacer(minLength: 12)
-            TextField(title, value: value, format: .number.precision(.fractionLength(0)))
-                .textFieldStyle(.roundedBorder)
-                .multilineTextAlignment(.trailing)
-                .frame(width: 160)
-                .accessibilityLabel(title)
-        }
     }
 }

@@ -80,7 +80,7 @@ struct RadarSignalRow: View {
             }
             HStack(spacing: 8) {
                 eventBadge
-                if !signal.isDisclosure && !signal.symbol.hasPrefix("LS:") { eventSparkline }
+                if signal.dataStatus != "MIDPOINT_JUMP" && !signal.isDisclosure && !signal.symbol.hasPrefix("LS:") { eventSparkline }
                 Spacer(minLength: 4)
                 movement
                 windowText
@@ -105,7 +105,7 @@ struct RadarSignalRow: View {
                     eventBadge
                         .onTapGesture(perform: onSelect)
                     Spacer(minLength: 4)
-                    if !signal.isDisclosure && !signal.symbol.hasPrefix("LS:") { eventSparkline.onTapGesture(perform: onSelect) }
+                    if signal.dataStatus != "MIDPOINT_JUMP" && !signal.isDisclosure && !signal.symbol.hasPrefix("LS:") { eventSparkline.onTapGesture(perform: onSelect) }
                     Button {
                         onShowCoverage(RadarCoverageRequest(symbol: signal.symbol, companyName: companyName))
                     } label: {
@@ -214,6 +214,7 @@ struct RadarSignalRow: View {
     }
 
     private var eventExplanation: String {
+        if signal.dataStatus == "MIDPOINT_JUMP" { return "Unusual change in the same venue’s bid/ask midpoint." }
         if signal.isDisclosure { return "Form 4 purchase. Price is the reported trade price." }
         if signal.signalSource == MultiHourRiseDetector.source {
             let anchor = signal.signalPrice.formatted(.number.precision(.fractionLength(2)))

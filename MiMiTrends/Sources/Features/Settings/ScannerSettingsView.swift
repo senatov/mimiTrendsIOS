@@ -37,7 +37,7 @@ struct ScannerSettingsView: View {
 
     private var scopePanel: some View {
         SettingsGroup(title: "Current scan scope") {
-            SettingsValueRow(title: "Candle signals", value: "Fresh Yahoo minute bars with reported volume")
+            SettingsValueRow(title: "Candle signals", value: "Yahoo price action · volume optional")
             SettingsValueRow(title: "Historical data", value: "Saved Yahoo minute bars and daily summaries")
             SettingsValueRow(title: "Symbols", value: "Up to 255 liquid US and German shares")
             SettingsValueRow(title: "Activity", value: "Foreground only")

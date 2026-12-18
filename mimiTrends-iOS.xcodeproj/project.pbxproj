@@ -98,6 +98,7 @@
 		70A0FFBE9200205385C33747 /* RadarTableColorStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C4E73ECCAF491093F51EDB3 /* RadarTableColorStore.swift */; };
 		73A88781B5FBDCEE68CAB80D /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1562AE82C112C8F46CFD3F /* SettingsView.swift */; };
 		764CDDB1345634F29FE0470D /* LocalAccountInstanceGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37E278BAC8BF8FC5AAC3E0D9 /* LocalAccountInstanceGuard.swift */; };
+		78BEB225C225F32BAE8B56A3 /* DirectionalChange.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36346240626F838A786E94F2 /* DirectionalChange.swift */; };
 		7A8F10D8330F33B7486D0E68 /* TradeHistoryWatchlist.swift in Sources */ = {isa = PBXBuildFile; fileRef = E08F30A549D2CF40F8BB866C /* TradeHistoryWatchlist.swift */; };
 		7AB8D8CEA8AAABEEA359587D /* RadarSignalBarBackfillTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80529F8ECB52D259C6515FD7 /* RadarSignalBarBackfillTests.swift */; };
 		7C0D33CE29B686B800574331 /* MinuteBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77C0F103FD5CC7F11981916F /* MinuteBar.swift */; };
@@ -252,6 +253,7 @@
 		2F82D9FC1D045514DA10A4C3 /* RadarCandleVisualStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarCandleVisualStyle.swift; sourceTree = "<group>"; };
 		3593A5C2A5AD649D5E72B3B4 /* RadarChartDiagnosticView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarChartDiagnosticView.swift; sourceTree = "<group>"; };
 		35C2E8B4DD20C94DB4457374 /* HeaderBadgeSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeaderBadgeSurface.swift; sourceTree = "<group>"; };
+		36346240626F838A786E94F2 /* DirectionalChange.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectionalChange.swift; sourceTree = "<group>"; };
 		36740A4581BE0400D38345FA /* RadarPriorityDiscovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarPriorityDiscovery.swift; sourceTree = "<group>"; };
 		3777AAD0702BA7456930185D /* WatchlistEntryRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchlistEntryRow.swift; sourceTree = "<group>"; };
 		37E278BAC8BF8FC5AAC3E0D9 /* LocalAccountInstanceGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalAccountInstanceGuard.swift; sourceTree = "<group>"; };
@@ -664,6 +666,7 @@
 		CBBF3E3CC64C61C144C20FCD /* Scanner */ = {
 			isa = PBXGroup;
 			children = (
+				36346240626F838A786E94F2 /* DirectionalChange.swift */,
 				A8F40FDEEFE4B7414AED2495 /* LSQuoteMoveDetector.swift */,
 				2ED6027CA68FBDFDE492EDD1 /* MarketCandidateFilter.swift */,
 				67B9688545B10D9D3BE1B0CB /* MarketRadarScanner.swift */,
@@ -937,6 +940,7 @@
 				5556BEF27F928909A12797F5 /* ControlAppearanceSettingsView.swift in Sources */,
 				8446D29D4211BEE41824BDD3 /* CredentialEditor.swift in Sources */,
 				33D5B87FC691CC6A3724127C /* CurrencySettingsView.swift in Sources */,
+				78BEB225C225F32BAE8B56A3 /* DirectionalChange.swift in Sources */,
 				3A47D2BB9C7BF309720F4537 /* DiscoveryCandidate.swift in Sources */,
 				F234466776FF711F5C5E256D /* DiscoveryCandidateSelector.swift in Sources */,
 				AF689ACCE16FDF213052FA73 /* DiscoveryPoolController.swift in Sources */,

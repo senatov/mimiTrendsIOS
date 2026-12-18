@@ -29,11 +29,7 @@ enum RadarCandleScan {
                 return SymbolOutcome(symbol: symbol, received: bars.count, failure: nil, skipped: true)
             }
             let recent = bars.filter { $0.minuteEpochSeconds >= nowSeconds - MarketBarStore.retentionSeconds }
-            let preMarket = !MarketCandidateFilter.isGermanSymbol(symbol) &&
-                RadarTradingMarket.unitedStates.phase(at: Date()) == .preMarket
-            let usable = preMarket
-                ? bars.filter { $0.isValid && $0.minuteEpochSeconds >= nowSeconds - 300 }.count >= 3
-                : recent.filter { $0.isValid && $0.volumeStatus == .reported }.count >= 2
+            let usable = recent.filter { $0.isValid && $0.minuteEpochSeconds >= evaluationTime - 300 }.count >= 2
             for start in stride(from: 0, to: recent.count, by: 360) {
                 _ = try await barStore.upsertBatch(Array(recent[start..<min(start + 360, recent.count)]))
             }
@@ -54,11 +50,11 @@ enum RadarCandleScan {
             }
             if logNoSignal, signal == nil {
                 AppDiagnostics.shared.record(.info, "Radar", "candle-signal-not-confirmed",
-                    "symbol=\(symbol) reason=\(usable ? "no-qualified-event" : "insufficient-reported-volume")")
+                    "symbol=\(symbol) reason=\(usable ? "no-qualified-event" : "insufficient-price-history")")
             }
             RadarMarketDataPolicy.logAccepted(symbol: symbol, bars: bars, now: nowSeconds)
             return SymbolOutcome(symbol: symbol, received: bars.count, failure: nil,
-                usable: usable, skipped: !usable, missingVolume: !usable,
+                usable: usable, skipped: !usable, missingVolume: false,
                 recordedSignal: recordedSignal)
         } catch RadarSourceError.rateLimited {
             return SymbolOutcome(symbol: symbol, received: 0,
@@ -102,7 +98,8 @@ enum StatisticalCandleDetector {
     static let up = "Sharp candle up"
     static let down = "Sharp candle down"
     static let trend = "Steady rise"
-    static let sources: Set<String> = [up, down, trend]
+    static let priceStatus = "YAHOO_PRICE_ACTION"
+    static let sources = Set([up, down, trend]).union(DirectionalChange.sources)
 
     static func scan(symbol: String, bars: [MinuteBar], now: Int64,
                      settings: RadarScanPreferences, yahoo: YahooRadarSource) async throws -> ScanResult? {
@@ -114,7 +111,7 @@ enum StatisticalCandleDetector {
         let current = clean(bars, symbol: symbol, from: start, until: evaluation)
         guard let last = current.last, evaluation - last.minuteEpochSeconds <= 180 else { return nil }
         let sharp = current.suffix(3).contains { qualifiesBody($0, settings) }
-        guard sharp || smoothCandidate(current, now: evaluation, settings: settings) != nil else { return nil }
+        guard sharp || !DirectionalChange.legs(current, settings: settings).isEmpty || smoothCandidate(current, now: evaluation, settings: settings) != nil else { return nil }
         let prior = try await CandleReferenceCache.shared.load(symbol: symbol, before: start, yahoo: yahoo)
         try Task.checkCancellation()
         return detect(current: current, prior: prior, now: evaluation, observed: now, settings: settings)
@@ -123,7 +120,7 @@ enum StatisticalCandleDetector {
     static func clean(_ bars: [MinuteBar], symbol: String, from: Int64, until: Int64) -> [MinuteBar] {
         var seen = Set<Int64>()
         return bars.filter {
-            $0.symbol == symbol && $0.isValid && $0.low > 0 && $0.volumeStatus == .reported &&
+            $0.symbol == symbol && $0.isValid && $0.low > 0 &&
             $0.minuteEpochSeconds >= from && $0.minuteEpochSeconds + 60 <= until &&
             seen.insert($0.minuteEpochSeconds).inserted
         }.sorted { $0.minuteEpochSeconds < $1.minuteEpochSeconds }
@@ -139,21 +136,21 @@ enum StatisticalCandleDetector {
     private static func smoothCandidate(_ bars: [MinuteBar], now: Int64,
                                         settings: RadarScanPreferences) -> ScanResult? {
         guard let last = bars.last else { return nil }
+        var rules = settings.smoothRise
+        rules.minimumTurnover = 0
         return SmoothRiseDetector.detect(symbol: last.symbol, bars: bars, nowEpochSeconds: now,
-                                         settings: settings.smoothRise)
+                                         settings: rules)
     }
 
     static func detect(current: [MinuteBar], prior: [MinuteBar], now: Int64, observed: Int64,
                        settings: RadarScanPreferences) -> ScanResult? {
         guard let last = current.last, (60...180).contains(now - last.minuteEpochSeconds) else { return nil }
-        let status = MarketCandidateFilter.isGermanSymbol(last.symbol)
-            ? YahooCandleSignalPipeline.delayedVolumeValidatedStatus : YahooCandleSignalPipeline.volumeValidatedStatus
+        let status = priceStatus
+        if let reversal = DirectionalChange.detect(current, prior: prior, now: now, observed: observed, settings: settings) {
+            return reversal
+        }
         for bar in current.suffix(3).reversed() where now - bar.minuteEpochSeconds <= 180 {
             guard qualifiesBody(bar, settings) else { continue }
-            let turnover = current.lazy.filter {
-                $0.minuteEpochSeconds <= bar.minuteEpochSeconds && $0.minuteEpochSeconds > bar.minuteEpochSeconds - 1_800
-            }.reduce(0.0) { $0 + $1.close * $1.volume }
-            guard turnover >= settings.minimumTurnover else { continue }
             let change = bar.close / bar.open - 1
             let midpoint = (bar.close + bar.open) / 2
             guard change > 0 ? last.close >= midpoint : last.close <= midpoint else { continue }
@@ -161,12 +158,13 @@ enum StatisticalCandleDetector {
             guard sample.count >= 200 else { continue }
             let extremes = sample.filter { abs($0.close / $0.open - 1) >= abs(change) }.count
             let tail = Double(extremes + 1) / Double(sample.count + 1)
-            let medianVolume = sample.map(\.volume).sorted()[sample.count / 2]
-            guard tail <= 0.02, bar.volume >= 1.25 * medianVolume else { continue }
+            guard tail <= 0.02 else { continue }
+            let volumes = sample.filter { $0.volumeStatus == .reported }.map(\.volume).sorted()
+            let ratio = bar.volumeStatus == .reported && !volumes.isEmpty ? bar.volume / volumes[volumes.count / 2] : nil
             return MarketSignalFactory.make(symbol: bar.symbol, bars: current, start: bar, end: bar,
                 eventBarCount: 1, changePercent: change * 100, source: change > 0 ? up : down,
                 displayPrice: bar.close, nowEpochSeconds: now, anomalyScore: 100 * (1 - tail),
-                referencePrice: bar.open, relativeVolume: bar.volume / medianVolume,
+                referencePrice: bar.open, relativeVolume: ratio,
                 bodyRatio: abs(bar.close - bar.open) / (bar.high - bar.low),
                 dataStatus: status, observedAtEpochSeconds: observed)
         }

@@ -37,8 +37,8 @@ enum SmoothRiseDetector {
         guard end.minuteEpochSeconds - start.minuteEpochSeconds <= windowSeconds + 60,
               eventBars.count >= 20 else { return nil }
         let reported = eventBars.filter { $0.volumeStatus == .reported && $0.volume > 0 }
-        guard reported.count >= 15,
-              reported.reduce(0, { $0 + $1.close * $1.volume }) >= settings.minimumTurnover else {
+        guard settings.minimumTurnover <= 0 || (reported.count >= 15 &&
+              reported.reduce(0, { $0 + $1.close * $1.volume }) >= settings.minimumTurnover) else {
             return nil
         }
 

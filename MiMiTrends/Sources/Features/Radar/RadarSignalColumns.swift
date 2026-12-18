@@ -150,6 +150,9 @@ enum RadarSignalPresentation {
 
     static func badge(for signal: ScanResult) -> String {
         if signal.isSavedWatch == true && !RadarWatchCandidates.isWatch(signal) { return "SAVED · SEC" }
+        if signal.dataStatus == "MIDPOINT_JUMP" {
+            return (signal.windowChangePercent > 0 ? "↑ " : "↓ ") + signal.signalSource
+        }
         if signal.dataStatus == YahooCandleSignalPipeline.preMarketPriceStatus {
             return signal.windowChangePercent < 0 ? "↓ PRE-MARKET · NO VOLUME" : "↑ PRE-MARKET · NO VOLUME"
         }
@@ -161,6 +164,9 @@ enum RadarSignalPresentation {
             return "\(arrow) WATCH · Y"
         }
         let label = isDropBouncing(signal) ? "↗ DROP BOUNCE" : badge(for: signal.signalSource)
+        if signal.dataStatus == StatisticalCandleDetector.priceStatus {
+            return label + (MarketCandidateFilter.isGermanSymbol(signal.symbol) ? " · Y delayed" : " · Y")
+        }
         if signal.dataStatus == YahooCandleSignalPipeline.delayedVolumeValidatedStatus {
             return "\(label) · Y delayed"
         }
@@ -184,6 +190,8 @@ enum RadarSignalPresentation {
         switch source.lowercased() {
         case "l&s quote rise": "↑ L&S QUOTE · NO VOLUME"
         case "l&s quote drop": "↓ L&S QUOTE · NO VOLUME"
+        case "price rebound": "↗ REBOUND"
+        case "price pullback": "↘ PULLBACK"
         case "sharp candle up": "↑ SHARP CANDLE"
         case "sharp candle down": "↓ SHARP CANDLE"
         case "steady rise": "↗ STEADY RISE"

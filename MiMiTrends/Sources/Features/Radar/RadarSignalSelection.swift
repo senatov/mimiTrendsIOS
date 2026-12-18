@@ -27,6 +27,7 @@ enum RadarSignalSelection {
 
     static func hasVerifiedOrigin(_ signal: ScanResult, currentSymbols: Set<String>) -> Bool {
         currentSymbols.contains(signal.symbol) ||
+            signal.dataStatus == StatisticalCandleDetector.priceStatus ||
             signal.dataStatus == YahooCandleSignalPipeline.preMarketPriceStatus ||
             signal.dataStatus == YahooCandleSignalPipeline.volumeValidatedStatus ||
             signal.dataStatus == YahooCandleSignalPipeline.delayedVolumeValidatedStatus
@@ -99,7 +100,7 @@ enum RadarSignalSelection {
         guard !["rapid rise", "sharp rebound", "sustained rise"].contains(source) else { return false }
         let multiHourRise = MultiHourRiseDetector.source.lowercased()
         let requiresVolume = ["rapid crash", "confirmed reversal", "smooth rise", multiHourRise].contains(source)
-        let validatedYahoo = signal.dataStatus == YahooCandleSignalPipeline.volumeValidatedStatus ||
+        let validatedYahoo = signal.dataStatus == StatisticalCandleDetector.priceStatus || signal.dataStatus == YahooCandleSignalPipeline.volumeValidatedStatus ||
             signal.dataStatus == YahooCandleSignalPipeline.delayedVolumeValidatedStatus
         if signal.dataStatus == YahooCandleSignalPipeline.preMarketPriceStatus {
             return signal.signalSource == "Pre-market price move" &&
@@ -109,6 +110,11 @@ enum RadarSignalSelection {
         let minutes = Int(signal.signalWindowLabel.prefix { $0.isNumber }) ?? Int.max
         if StatisticalCandleDetector.sources.contains(signal.signalSource) {
             guard validatedYahoo, signal.price >= preferences.minimumPrice else { return false }
+            if DirectionalChange.sources.contains(signal.signalSource) {
+                let up = signal.signalSource == DirectionalChange.rebound
+                return minutes >= 1 && minutes <= (up ? preferences.riseWindowMinutes : preferences.crashWindowMinutes)
+                    && (up ? signal.windowChangePercent >= preferences.risePercent : signal.windowChangePercent <= -preferences.crashPercent)
+            }
             if signal.signalSource == StatisticalCandleDetector.trend {
                 return (preferences.sustainedMoveWindowMinutes...preferences.sustainedMoveWindowMinutes + 1).contains(minutes)
                     && signal.windowChangePercent >= preferences.sustainedMovePercent
@@ -229,10 +235,9 @@ enum RadarWatchCandidates {
             let market: RadarTradingMarket = MarketCandidateFilter.isGermanSymbol(symbol) ? .germany : .unitedStates
             let date = Date(timeIntervalSince1970: Double(evaluation))
             guard let opening = market.sessionStart(at: date) else { return nil }
-            let regular = market.phase(at: date) == .regular
             let bars = rows.filter {
                 $0.symbol == symbol && $0.isValid && $0.minuteEpochSeconds >= Int64(opening.timeIntervalSince1970)
-                    && $0.minuteEpochSeconds + 60 <= evaluation && (!regular || $0.volumeStatus == .reported)
+                    && $0.minuteEpochSeconds + 60 <= evaluation
             }.sorted { $0.minuteEpochSeconds < $1.minuteEpochSeconds }
             guard let end = bars.last, end.close >= settings.minimumPrice,
                   evaluation - end.minuteEpochSeconds <= 300 else { return nil }
@@ -300,7 +305,7 @@ struct RadarInsiderRows: Codable, Equatable {
 
     mutating func refresh(_ rows: [ScanResult], now: Date = .now) {
         entries = entries.filter { $0.value.until > now }
-        for row in rows where entries[row.symbol]?.hidden == false && row.isSavedWatch != true {
+        for row in rows where entries[row.symbol]?.hidden == false && row.isSavedWatch != true && row.dataStatus != "MIDPOINT_JUMP" {
             entries[row.symbol]?.row = row
         }
     }
