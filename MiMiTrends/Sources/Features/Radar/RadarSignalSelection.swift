@@ -108,7 +108,7 @@ enum RadarSignalSelection {
         guard validatedYahoo || !(requiresVolume || signal.dataStatus.hasPrefix("YAHOO_CANDLES")) else { return false }
         let minutes = Int(signal.signalWindowLabel.prefix { $0.isNumber }) ?? Int.max
         if StatisticalCandleDetector.sources.contains(signal.signalSource) {
-            guard validatedYahoo else { return false }
+            guard validatedYahoo, signal.price >= preferences.minimumPrice else { return false }
             if signal.signalSource == StatisticalCandleDetector.trend {
                 return (preferences.sustainedMoveWindowMinutes...preferences.sustainedMoveWindowMinutes + 1).contains(minutes)
                     && signal.windowChangePercent >= preferences.sustainedMovePercent
@@ -189,10 +189,13 @@ enum RadarWatchCandidates {
         let nowMillis = Int64(now.timeIntervalSince1970 * 1_000)
         var seen = Set<String>()
         var snapshot: [ScanResult] = []
-        for var row in fresh + previous {
-            guard row.dataStatus == dataStatus, row.price >= minimumPrice,
-                  (0...604_800_000).contains(nowMillis - row.signalEpochMillis),
-                  seen.insert(row.symbol).inserted else { continue }
+        func eligible(_ row: ScanResult) -> Bool {
+            row.dataStatus == dataStatus && row.price >= minimumPrice &&
+                (0...604_800_000).contains(nowMillis - row.signalEpochMillis)
+        }
+        let currentRows = fresh.filter(eligible)
+        for var row in currentRows + previous.filter(eligible) {
+            guard seen.insert(row.symbol).inserted else { continue }
             row.instrumentISIN = identities[row.symbol] ?? row.instrumentISIN
             row.isSavedWatch = true
             snapshot.append(row)
@@ -201,8 +204,8 @@ enum RadarWatchCandidates {
         if snapshot != previous, let encoded = try? JSONEncoder().encode(snapshot) {
             defaults.set(encoded, forKey: key)
         }
-        let current = Set(fresh.map(\.symbol))
-        return fresh + snapshot.filter { !current.contains($0.symbol) }
+        let current = Set(currentRows.map(\.symbol))
+        return currentRows + snapshot.filter { !current.contains($0.symbol) }
     }
 
     static func load(symbols: Set<String>, now: Date, settings: RadarScanPreferences) async -> [ScanResult] {

@@ -42,7 +42,7 @@ final class EDGARInsiderTests: XCTestCase {
         XCTAssertEqual(filings.map(\.id), ["0001067983-26-123456"])
         XCTAssertEqual(filings.first?.firstSeenAt, now)
         let paths = await stub.paths
-        XCTAssertEqual(paths.count, 3)
+        XCTAssertEqual(paths.count, 4)
         XCTAssertTrue(paths.last?.hasSuffix("/form4.xml") == true)
     }
 
@@ -63,6 +63,7 @@ final class EDGARInsiderTests: XCTestCase {
         \(row("nonDerivativeTransaction", code: "A", direction: "A", price: "50"))
         \(row("nonDerivativeTransaction", code: "S", direction: "D", price: "50"))
         \(row("nonDerivativeTransaction", code: "P", direction: "A", price: "0"))
+        \(row("nonDerivativeTransaction", code: "P", direction: "A", price: "50invalid"))
       </nonDerivativeTable>
       <derivativeTable>\(row("derivativeTransaction", code: "P", direction: "A", price: "50"))</derivativeTable>
       <footnotes><footnote id="F1">Private transaction.</footnote></footnotes>
@@ -98,12 +99,14 @@ private actor EDGARStub {
         case "CIK0001067983.json":
             text = """
             {"filings":{"recent":{
-             "form":["4","4","4","3"],
-             "accessionNumber":["0001067983-26-123456","0001067983-26-123457","0001067983-26-123458","0001067983-26-123459"],
-             "acceptanceDateTime":["2026-12-18T15:00:00.000Z","2026-12-01T10:00:00Z","2026-12-18T20:00:00Z","2026-12-18T15:00:00Z"],
-             "primaryDocument":["xslF345X06/form4.xml","stale.xml","future.xml","wrong.xml"]
+             "form":["4","4","4","4","3"],
+             "accessionNumber":["0001067983-26-123455","0001067983-26-123456","0001067983-26-123457","0001067983-26-123458","0001067983-26-123459"],
+             "acceptanceDateTime":["2026-12-18T16:00:00Z","2026-12-18T15:00:00.000Z","2026-12-01T10:00:00Z","2026-12-18T20:00:00Z","2026-12-18T15:00:00Z"],
+             "primaryDocument":["invalid.xml","xslF345X06/form4.xml","stale.xml","future.xml","wrong.xml"]
             }}}
             """
+        case "invalid.xml":
+            text = "<html/>"
         case "form4.xml":
             text = EDGARInsiderTests.xml
         default:

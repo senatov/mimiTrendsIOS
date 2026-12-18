@@ -86,10 +86,21 @@ actor EDGARInsiderService {
             }
             guard let urls = Self.filingURLs(cik: cik, accession: accession, primaryDocument: recent.primaryDocument[index])
             else { continue }
-            let xml = try await request(urls.xml)
+            let xml: Data
+            do {
+                xml = try await request(urls.xml)
+            } catch EDGARInsiderError.httpStatus(404) {
+                continue
+            }
             let seen = firstSeen[accession].map(Date.init(timeIntervalSince1970:)) ?? observedAt
-            let filing = try EDGARInsiderFiling.parse(xml, id: accession, acceptedAt: acceptedAt,
+            let filing: EDGARInsiderFiling?
+            do {
+                filing = try EDGARInsiderFiling.parse(xml, id: accession, acceptedAt: acceptedAt,
                                                       firstSeenAt: seen, documentURL: urls.index)
+            } catch EDGARInsiderError.invalidDocument {
+                AppDiagnostics.shared.record(.warning, "EDGAR", "invalid-document", "accession=\(accession)")
+                continue
+            }
             if let filing {
                 firstSeen[accession] = seen.timeIntervalSince1970
                 saveFirstSeen(now: now)

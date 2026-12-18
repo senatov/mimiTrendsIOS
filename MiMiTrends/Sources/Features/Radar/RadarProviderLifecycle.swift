@@ -3,10 +3,12 @@ import SwiftUI
 extension RadarView {
     func refreshCompanyMetadata() async {
         let symbols = [chartSymbol] + visibleSignals.map(\.symbol)
-        companyMetadata = await companyMetadataService.cached(symbols: symbols)
-        companyMetadata = await companyMetadataService.load(
-            symbols: symbols, names: radarCompanyNames
-        )
+        let cached = await companyMetadataService.cached(symbols: symbols)
+        guard !Task.isCancelled else { return }
+        companyMetadata = cached
+        let loaded = await companyMetadataService.load(symbols: symbols, names: radarCompanyNames)
+        guard !Task.isCancelled else { return }
+        companyMetadata = loaded
     }
 
     var insiderSymbols: [String] {

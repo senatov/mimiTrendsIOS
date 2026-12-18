@@ -342,6 +342,7 @@ final class RadarSignalSelectionTests: XCTestCase {
             RadarWatchCandidates.withSavedWatches(rows, now: Date(timeIntervalSince1970: seconds),
                 minimumPrice: 5, identities: [:], defaults: defaults)
         }
+        XCTAssertTrue(snapshot([watch("FUTURE")], 99).isEmpty)
         let initial = snapshot([watch("A"), watch("B"), watch("C")], 180)
         XCTAssertFalse(initial.contains { $0.isSavedWatch == true })
         let mixed = snapshot([watch("D.DE")], 240)
@@ -349,6 +350,19 @@ final class RadarSignalSelectionTests: XCTestCase {
         XCTAssertEqual(selected.map(\.symbol), ["D.DE", "A", "B"])
         XCTAssertEqual(selected.filter { $0.isSavedWatch == true }.count, 2)
         XCTAssertTrue(snapshot([], 700_000).isEmpty)
+    }
+
+    func testStatisticalHistoryRespectsUpdatedMinimumPrice() {
+        let signal = event("ABC", source: StatisticalCandleDetector.up, at: 120_000, change: 3,
+                           dataStatus: YahooCandleSignalPipeline.volumeValidatedStatus)
+        var preferences = RadarScanPreferences()
+        func visible() -> [ScanResult] {
+            RadarSignalSelection.displayHistory([signal], since: 0, limit: 3,
+                preferences: preferences, nowMillis: 180_000)
+        }
+        XCTAssertEqual(visible().count, 1)
+        preferences.minimumPrice = 101
+        XCTAssertTrue(visible().isEmpty)
     }
 
     private func event(

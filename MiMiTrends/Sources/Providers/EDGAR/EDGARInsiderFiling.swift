@@ -138,11 +138,14 @@ private final class EDGAROwnershipParser: NSObject, XMLParserDelegate {
     }
 
     private func appendPurchase() {
-        let locale = Locale(identifier: "en_US_POSIX")
+        func decimal(_ text: String?) -> Decimal? {
+            guard let text, text.wholeMatch(of: /[+]?(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)/) != nil else { return nil }
+            return Decimal(string: text, locale: Locale(identifier: "en_US_POSIX"))
+        }
         guard transaction["transactionCode"] == "P", transaction["transactionAcquiredDisposedCode"] == "A",
               let date = transaction["transactionDate"], !date.isEmpty,
-              let quantity = transaction["transactionShares"], let shares = Decimal(string: quantity, locale: locale),
-              let unitPrice = transaction["transactionPricePerShare"], let price = Decimal(string: unitPrice, locale: locale),
+              let shares = decimal(transaction["transactionShares"]),
+              let price = decimal(transaction["transactionPricePerShare"]),
               shares > 0, price > 0 else { return }
         trades.append(Trade(date: date, security: transaction["securityTitle"] ?? "", shares: shares,
                             price: price, noteIDs: noteIDs))
