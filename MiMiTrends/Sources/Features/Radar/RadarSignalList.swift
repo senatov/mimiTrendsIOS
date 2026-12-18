@@ -14,6 +14,7 @@ struct RadarSignalList: View {
     let companyMetadata: [String: RadarCompanyMetadata]
     let insiderPurchases: [String: [EDGARInsiderFiling]]
     let instrumentISINs: [String: String]
+    let midpoints: [String: RadarMidpoint]
     let currencyRates: DisplayCurrencyRates?
     let displayCurrency: String
     let selected: ScanResult?
@@ -45,6 +46,16 @@ struct RadarSignalList: View {
         signals.filter { RadarCompanyMetadata.listingCountry(for: $0.symbol) == "DE" }.count
     }
 
+    private func midpoint(_ row: ScanResult) -> RadarMidpoint? {
+        (row.instrumentISIN ?? instrumentISINs[row.symbol]).flatMap { midpoints[$0] }
+    }
+
+    private func displayedPrice(_ row: ScanResult) -> Double? {
+        if let quote = midpoint(row), quote.usable(at: Date(), after: row.currentPriceAtMillis ?? row.signalEpochMillis),
+           let value = quote.converted(rates: currencyRates, currency: displayCurrency) { return value }
+        return RadarSignalPrice.display(row, rates: currencyRates, currency: displayCurrency).convertedAmount
+    }
+
     private var sortedSignals: [ScanResult] {
         signals.sorted { left, right in
             if RadarWatchCandidates.isWatch(left) != RadarWatchCandidates.isWatch(right) {
@@ -65,10 +76,8 @@ struct RadarSignalList: View {
                 let rhs = Int(right.signalWindowLabel.prefix { $0.isNumber }) ?? 0
                 comparison = lhs == rhs ? .orderedSame : lhs < rhs ? .orderedAscending : .orderedDescending
             case .price:
-                let lhs = currencyRates?.convert(left.price, from: left.priceCurrency ?? "USD", to: displayCurrency)
-                    ?? (left.priceCurrency == displayCurrency ? left.price : nil)
-                let rhs = currencyRates?.convert(right.price, from: right.priceCurrency ?? "USD", to: displayCurrency)
-                    ?? (right.priceCurrency == displayCurrency ? right.price : nil)
+                let lhs = displayedPrice(left)
+                let rhs = displayedPrice(right)
                 comparison = lhs == rhs ? .orderedSame
                     : (lhs ?? -.infinity) < (rhs ?? -.infinity) ? .orderedAscending : .orderedDescending
             case .age:
@@ -148,6 +157,7 @@ struct RadarSignalList: View {
                                     companyMetadata: companyMetadata[item.signal.symbol],
                                     insiderPurchases: insiderPurchases[item.signal.symbol] ?? [],
                                     instrumentISIN: item.signal.instrumentISIN ?? instrumentISINs[item.signal.symbol],
+                                    midpoint: midpoint(item.signal),
                                     currencyRates: currencyRates,
                                     displayCurrency: displayCurrency,
                                     compact: compact,

@@ -10,10 +10,17 @@ struct RadarView: View {
     @Binding var workspace: String
     let onManageWatchlist: () -> Void
     let onOpenProviderSettings: () -> Void
-    @State private var watchRows: [ScanResult] = []
+    @State var venueQuotes: [String: RadarMidpoint] = [:]
+    @State var brokerQuotes: [String: RadarMidpoint] = [:]
+    #if os(macOS) && (DEBUG || DEVELOPER_ID_DMG)
+    @AppStorage(ScalableCLI.enabledKey) var brokerEnabled = false
+    #else
+    var brokerEnabled: Bool { false }
+    #endif
+    @State var watchRows: [ScanResult] = []
     @State var recentSignals: [ScanResult] = []
     @State var verifiedEIXSymbols: Set<String> = []
-    @State private var historyInstrumentISINs: [String: String] = [:]
+    @State var historyInstrumentISINs: [String: String] = [:]
     @State private var historyRefreshGeneration = 0
     @State private var hasLoadedHistory = false
     @State var companyMetadata: [String: RadarCompanyMetadata] = [:]
@@ -106,6 +113,14 @@ struct RadarView: View {
             }
             .onChange(of: insiderRows) { _, rows in
                 if let data = try? JSONEncoder().encode(rows) { savedInsiders = data }
+            }
+            .task(id: "\(scenePhase)|\(providerConfigurationRevision)") {
+                venueQuotes = [:]
+                await followQuotes(broker: false)
+            }
+            .task(id: "\(scenePhase)|\(brokerEnabled)") {
+                brokerQuotes = [:]
+                if brokerEnabled { await followQuotes(broker: true) }
             }
             .task(id: scenePhase) { await discoverInsiderPurchases() }
             .task { await detectInitialCurrency() }
@@ -200,7 +215,8 @@ struct RadarView: View {
             companyNames: radarCompanyNames,
             companyMetadata: companyMetadata,
             insiderPurchases: insiderPurchases,
-            instrumentISINs: historyInstrumentISINs,
+            instrumentISINs: historyInstrumentISINs.merging(marketCycle?.instrumentISINs ?? [:]) { _, new in new },
+            midpoints: venueQuotes.merging(brokerEnabled ? brokerQuotes : [:]) { $0.time > $1.time ? $0 : $1 },
             currencyRates: currencyRates,
             displayCurrency: displayCurrency,
             selected: selectedSignal,

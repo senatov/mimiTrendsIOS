@@ -15,6 +15,7 @@ struct RadarSignalRow: View {
     let companyMetadata: RadarCompanyMetadata?
     let insiderPurchases: [EDGARInsiderFiling]
     let instrumentISIN: String?
+    let midpoint: RadarMidpoint?
     let currencyRates: DisplayCurrencyRates?
     let displayCurrency: String
     let compact: Bool
@@ -75,8 +76,7 @@ struct RadarSignalRow: View {
                 companyIdentity
                     .layoutPriority(1)
                 Spacer()
-                Text(formattedPrice.text).monospacedDigit()
-                    .help(formattedPrice.explanation)
+                priceCell
             }
             HStack(spacing: 8) {
                 eventBadge
@@ -136,9 +136,7 @@ struct RadarSignalRow: View {
                 .frame(width: widths.window, alignment: .trailing)
                 .contentShape(Rectangle())
                 .onTapGesture(perform: onSelect)
-            Text(formattedPrice.text)
-                .monospacedDigit()
-                .help(formattedPrice.explanation)
+            priceCell
                 .padding(.horizontal, 6)
                 .frame(width: widths.price, alignment: .trailing)
                 .contentShape(Rectangle())
@@ -290,8 +288,8 @@ struct RadarSignalRow: View {
         return "Event \(eventTime) · Evaluated \(evaluationTime)"
     }
 
-    private var formattedPrice: RadarSignalPrice.Presentation {
-        RadarSignalPrice.display(signal, rates: currencyRates, currency: displayCurrency)
+    private var priceCell: some View {
+        RadarPriceCell(signal: signal, midpoint: midpoint, rates: currencyRates, currency: displayCurrency)
     }
 
     private func tableColor(_ role: RadarTableColorRole) -> Color {

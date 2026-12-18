@@ -75,3 +75,25 @@ final class RadarSignalPriceTests: XCTestCase {
         )
     }
 }
+
+extension RadarSignalPriceTests {
+    func testTargetedMidpointRequiresMatchingInstrumentAndFreshVenueTime() throws {
+        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-18T21:57:30Z"))
+        let html = """
+        <title>Intel | US4581401001</title>
+        <span item="777@1" field="midTime">22:57:28</span>
+        <span item="42023@1" field="midTime" decimals="4">22:57:20</span>
+        <span item="42023@1" field="bid" decimals="4">54,9300</span> €
+        <span item="42023@1" field="ask" decimals="4">55,0400</span> €
+        """
+        let quote = try XCTUnwrap(RadarMidpoint.decode(html, isin: "US4581401001", now: now))
+        XCTAssertEqual(quote.price, 54.985, accuracy: 0.00001)
+        XCTAssertEqual(quote.time, now.addingTimeInterval(-10))
+        XCTAssertTrue(quote.usable(at: now, after: 0))
+        XCTAssertFalse(quote.usable(at: now.addingTimeInterval(51), after: 0))
+        XCTAssertFalse(quote.usable(at: now, after: Int64(now.timeIntervalSince1970 * 1000)))
+        XCTAssertNil(RadarMidpoint.decode(html, isin: "US0000000000", now: now))
+        XCTAssertNil(RadarMidpoint.decode(html.replacingOccurrences(of: "55,0400", with: "54,0000"),
+                                          isin: "US4581401001", now: now))
+    }
+}

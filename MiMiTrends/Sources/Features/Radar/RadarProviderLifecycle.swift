@@ -115,7 +115,7 @@ extension RadarView {
                     $0.dataStatus == YahooCandleSignalPipeline.volumeValidatedStatus ||
                         $0.dataStatus == YahooCandleSignalPipeline.delayedVolumeValidatedStatus
                 }.map(\.symbol)
-                let displayed = visibleSignals.filter { !RadarWatchCandidates.isWatch($0) }.map(\.symbol)
+                let displayed = visibleSignals.filter { !$0.symbol.hasPrefix("LS:") && $0.isSavedWatch != true && !$0.isDisclosure }.map(\.symbol)
                 let retained = displayed.appendingUnique(savedSignals)
                 let discovered = try await marketScanner.scan(
                     enabledProviders: enabledProviders, retainedSymbols: retained)

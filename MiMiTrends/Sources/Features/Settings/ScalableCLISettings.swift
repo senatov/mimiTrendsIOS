@@ -9,7 +9,7 @@ struct ScalableCLISettings: View {
     var body: some View {
         SettingsGroup(title: "Scalable", compact: true) {
             if enabled {
-                Text("Radar checks Scalable quotes for the selected signal when its ISIN is available.")
+                Text("Radar checks Scalable quotes for visible and upcoming Radar rows when its ISIN is available.")
                 TrendsActionButton(title: "Disconnect Scalable", systemImage: "link.badge.minus") {
                     enabled = false
                     message = nil
