@@ -13,18 +13,22 @@ actor MarketBarStore {
         )
         var connection: OpaquePointer?
         let flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX
-        guard sqlite3_open_v2(url.path, &connection, flags, nil) == SQLITE_OK,
-              let connection else {
+        let result = sqlite3_open_v2(url.path, &connection, flags, nil)
+        guard result == SQLITE_OK, let connection else {
+            AppDiagnostics.shared.record(.error, "MarketBarStore", "open-failed", "stage=open sqliteCode=\(result)")
             if let connection { sqlite3_close(connection) }
             throw MarketBarStoreError.databaseUnavailable
         }
+        var stage = "configure"
         do {
             try Self.configure(connection)
+            stage = "migrate"
             try Self.migrate(connection)
         } catch {
+            let reason = (error as? MarketBarStoreError).map { String(describing: $0) } ?? String(describing: type(of: error))
             AppDiagnostics.shared.record(
                 .error, "MarketBarStore", "open-failed",
-                "error=\(String(describing: type(of: error))) sqlite=\(String(cString: sqlite3_errmsg(connection)))"
+                "stage=\(stage) error=\(reason) sqliteCode=\(sqlite3_extended_errcode(connection))"
             )
             sqlite3_close(connection)
             throw error

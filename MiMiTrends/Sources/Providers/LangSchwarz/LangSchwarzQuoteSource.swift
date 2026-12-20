@@ -38,7 +38,7 @@ struct LangSchwarzQuoteSource: Sendable {
             return result
         }
         guard !pages.isEmpty else { throw LangSchwarzQuoteError.invalidPage }
-        let needsFX = pages.contains { $0.1.contains("$") }
+        let needsFX = pages.contains { Self.hasDollarBid($0.1) }
         let fx: (rate: Double, observedAt: Int64)?
         if needsFX {
             do { fx = try await WallstreetOnlineQuoteSource(session: session).loadEURUSD() }
@@ -78,6 +78,12 @@ struct LangSchwarzQuoteSource: Sendable {
             throw LangSchwarzQuoteError.noFreshQuotes
         }
         return quotes.values.sorted { $0.name < $1.name }
+    }
+
+    static func hasDollarBid(_ html: String) -> Bool {
+        guard html.contains("$") else { return false }
+        return MarketPageHTML.matches(#"<span\b[^>]*field="bidWithCurrencySymbol"[^>]*>(.*?)</span>"#, in: html)
+            .contains { $0.contains("$") }
     }
 
     static func decode(_ html: String, now: Date,

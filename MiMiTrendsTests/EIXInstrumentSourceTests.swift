@@ -2,6 +2,13 @@ import XCTest
 @testable import MiMiTrends
 
 final class EIXInstrumentSourceTests: XCTestCase {
+    func testWeekendUsesCompleteCacheUntilBerlinMonday() throws {
+        let sunday = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-20T22:59:00Z"))
+        XCTAssertFalse(EIXInstrumentSource.shouldRefresh(at: sunday, cachedCount: 16457))
+        XCTAssertTrue(EIXInstrumentSource.shouldRefresh(at: sunday, cachedCount: 0))
+        XCTAssertTrue(EIXInstrumentSource.shouldRefresh(at: sunday.addingTimeInterval(60), cachedCount: 16457))
+    }
+
     func testOpeningFileUsesFirstSnapshotOnNewestDay() {
         let keys = [
             "pretrade/2026-11-16/Pretrade.1794866700000.csv.gz",

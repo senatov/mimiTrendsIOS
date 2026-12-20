@@ -58,6 +58,10 @@ Radar is designed to be approachable for people new to market terminology: each 
 
 ## Diagnostics
 
+During active Radar scans, `candidate-scan` reports candidate preparation time, process memory footprint in MiB (-1 if unavailable), cached EIX membership count and cancellation state every five minutes and for scans taking at least three seconds. Compare repeated samples under similar workloads. This duration includes provider waits and does not measure UI stalls. Database opening failures include the stage and SQLite code. A zero code can accompany an application-level schema rejection.
+
+Radar keeps a validated EIX snapshot over the Berlin weekend and still attempts a refresh if no usable snapshot exists. L&S requests EUR/USD conversion only when a bid field contains a dollar sign.
+
 The Mac build writes a bounded diagnostic log to `~/mimiTrendsiOS.log`. Run `tail -f ~/mimiTrendsiOS.log` while exercising Charts or Radar. The log records chart bar counts, discovery refreshes, scanner progress, and failures. It does not track Scalable account sign-in. It never records credentials. When the file reaches 4 MB, the previous file becomes `~/mimiTrendsiOS.previous.log`.
 
 Sandboxed Mac builds have narrowly scoped access to those two log files in the user's home directory. If home logging fails, the app falls back to its container, then to its private temporary directory; the `diagnostics-ready` event in the system Console reports the exact path. On iPad and iPhone, the file is `mimiTrendsiOS.log` in the app container's `tmp` directory; for a Simulator, locate the container with `xcrun simctl get_app_container booted org.senatov.mimitrends.apple data`. Review local symbols and diagnostics before sharing them.

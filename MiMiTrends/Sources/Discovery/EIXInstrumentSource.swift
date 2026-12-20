@@ -9,6 +9,10 @@ struct EIXInstrumentSource: Sendable {
 
     init(session: URLSession = .shared) { self.session = session }
 
+    static func shouldRefresh(at date: Date, cachedCount: Int) -> Bool {
+        cachedCount < minimumDistinctISINs || !RadarTradingMarket.germany.calendar.isDateInWeekend(date)
+    }
+
     func load() async throws -> Set<String> {
         let root = URL(string: "https://european-investor-exchange.com")!
         let index = root.appending(path: "/api/trade-files")

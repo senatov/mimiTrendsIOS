@@ -18,6 +18,7 @@ actor MarketRadarScanner {
     var germanDropSnapshot = RadarDropSnapshot()
     var reportedPriority: [String: String] = [:]
     private var eixISINs: Set<String> = []
+    private var nextSample = ContinuousClock.now
     private var nextEIXRefreshAt: Date = .distantPast
     private var previousSessions: RadarTradingSessions?
     private var previousEnabledProviders: Set<MarketProvider>?
@@ -35,6 +36,16 @@ actor MarketRadarScanner {
     func scan(enabledProviders: Set<MarketProvider> = Set(MarketProvider.allCases),
               retainedSymbols: [String] = []) async throws -> MarketRadarCycle {
         try Task.checkCancellation()
+        let start = ContinuousClock.now
+        defer {
+            let elapsed = start.duration(to: .now)
+            let slow = elapsed >= .seconds(3)
+            if slow || .now >= nextSample {
+                if .now >= nextSample { nextSample = .now + .seconds(300) }
+                AppDiagnostics.shared.record(slow ? .warning : .info, "Radar", "candidate-scan",
+                    "elapsed=\(elapsed) footprintMiB=\(AppDiagnostics.footprintMiB()) cachedISINs=\(eixISINs.count) cancelled=\(Task.isCancelled)")
+            }
+        }
         let sessions = RadarTradingSessions(at: Date())
         let firstScan = candidateStore == nil
         if firstScan {
@@ -52,7 +63,7 @@ actor MarketRadarScanner {
                 eixISINs = (try? await candidateStore.eixSnapshot()) ?? []
             }
         }
-        if Date() >= nextEIXRefreshAt {
+        if Date() >= nextEIXRefreshAt, EIXInstrumentSource.shouldRefresh(at: Date(), cachedCount: eixISINs.count) {
             nextEIXRefreshAt = Date().addingTimeInterval(60 * 60)
             do {
                 eixISINs = try await eix.load()

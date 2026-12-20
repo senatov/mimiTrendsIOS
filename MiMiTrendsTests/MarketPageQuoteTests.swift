@@ -13,6 +13,8 @@ final class MarketPageQuoteTests: XCTestCase {
         let stale = row(wkn: "A0WMPL", item: "41851", bid: "33,5500&nbsp;€",
                         ask: "33,6000&nbsp;€", time: "11:20:00")
         let html = "<table>" + Array(repeating: fresh, count: 10).joined() + dollars + stale + "</table>"
+        XCTAssertFalse(LangSchwarzQuoteSource.hasDollarBid(fresh + "<script>$(document)</script>"))
+        XCTAssertTrue(LangSchwarzQuoteSource.hasDollarBid(html))
         let quotes = try LangSchwarzQuoteSource.decode(html, now: now,
                                                         euroUSD: (1.12, Int64(now.timeIntervalSince1970 * 1_000)))
         XCTAssertEqual(quotes.count, 2)

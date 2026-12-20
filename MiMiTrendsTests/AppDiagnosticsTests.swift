@@ -3,6 +3,10 @@ import XCTest
 @testable import MiMiTrends
 
 final class AppDiagnosticsTests: XCTestCase {
+    func testProcessFootprintIsAvailable() {
+        XCTAssertGreaterThan(AppDiagnostics.footprintMiB(), 0)
+    }
+
     func testWritesTimestampedDiagnosticEventsToRequestedFile() throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("diagnostics-test-\(UUID().uuidString)", isDirectory: true)
