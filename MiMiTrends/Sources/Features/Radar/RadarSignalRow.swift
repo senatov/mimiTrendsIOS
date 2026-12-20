@@ -10,6 +10,8 @@ struct RadarSignalRow: View {
     @Environment(RadarTableTypographyStore.self) private var tableTypography
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage("controls.button.iconColor.v1") private var actionIconColor = ""
+    private enum MenuCommand { case select, hide }
+    @State private var menuCommand: MenuCommand?
     let signal: ScanResult
     let companyName: String
     let companyMetadata: RadarCompanyMetadata?
@@ -26,7 +28,11 @@ struct RadarSignalRow: View {
     let onShowCoverage: (RadarCoverageRequest) -> Void
 
     var body: some View {
-        Group {
+        // A retained AppKit menu must not own the row or its parent callbacks.
+        let command = $menuCommand
+        let ticker = signal.symbol
+        let name = companyName
+        return Group {
             if compact {
                 compactContent
             } else {
@@ -47,23 +53,31 @@ struct RadarSignalRow: View {
         .accessibilityHint(isWatch ? "Unconfirmed watch candidate. Open stock chart." : "Open stock chart")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(.default) { onSelect() }
+        .onChange(of: menuCommand) { _, action in
+            guard let action else { return }
+            menuCommand = nil
+            switch action {
+            case .select: onSelect()
+            case .hide: onHide(signal)
+            }
+        }
         .radarChartMenu(symbol: signal.symbol, isin: instrumentISIN) {
             ControlGroup {
                 Button(isSelected ? "Refresh Radar Chart" : "Show in Radar Chart",
-                       systemImage: isSelected ? "arrow.clockwise" : "chart.xyaxis.line", action: onSelect)
-                Button("Copy Ticker", systemImage: "number") { copy(signal.symbol) }
+                       systemImage: isSelected ? "arrow.clockwise" : "chart.xyaxis.line", action: { command.wrappedValue = .select })
+                Button("Copy Ticker", systemImage: "number") { Self.copy(ticker) }
                 Button("Copy Search Keyword", systemImage: "doc.on.doc") {
-                    copy(RadarSearchKeyword.from(companyName: companyName, symbol: signal.symbol))
+                    Self.copy(RadarSearchKeyword.from(companyName: name, symbol: ticker))
                 }
                 if let instrumentISIN {
-                    Button("Copy ISIN", systemImage: "barcode") { copy(instrumentISIN) }
+                    Button("Copy ISIN", systemImage: "barcode") { Self.copy(instrumentISIN) }
                 }
             }
             .controlGroupStyle(.compactMenu)
             if let filing = insiderPurchases.first {
                 Divider()
                 Link("Open SEC Filing", destination: filing.documentURL)
-                Button("Remove from Radar", systemImage: "eye.slash", role: .destructive) { onHide(signal) }
+                Button("Remove from Radar", systemImage: "eye.slash", role: .destructive) { command.wrappedValue = .hide }
             }
             Divider()
             Text(eventTiming)
@@ -297,7 +311,7 @@ struct RadarSignalRow: View {
         tableColors.color(role, dark: colorScheme == .dark)
     }
 
-    private func copy(_ value: String) {
+    private static func copy(_ value: String) {
         #if os(macOS)
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(value, forType: .string)
@@ -369,26 +383,4 @@ enum RadarSearchKeyword {
         "AG", "SE", "INC", "INCORPORATED", "CORP", "CORPORATION", "PLC", "LTD", "LIMITED",
         "SA", "SAS", "SPA", "NV", "BV", "GMBH", "KG", "KGAA", "CO", "COMPANY"
     ]
-}
-
-struct RadarSignalColumnLines: View {
-    let widths: RadarSignalColumnWidths
-    let color: Color
-    let horizontalInset: CGFloat
-
-    var body: some View {
-        GeometryReader { geometry in
-            Path { path in
-                var x = horizontalInset + widths.company
-                for width in [widths.event, widths.movement, widths.window, widths.price] {
-                    path.move(to: CGPoint(x: x, y: 0))
-                    path.addLine(to: CGPoint(x: x, y: geometry.size.height))
-                    x += width
-                }
-            }
-            .stroke(color, lineWidth: 1)
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
 }

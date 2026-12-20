@@ -7,8 +7,12 @@ enum RadarMarketDataPolicy {
     }
 
     static func logStale(symbol: String, bars: [MinuteBar], now: Int64) {
-        AppDiagnostics.shared.record(.warning, "Yahoo", "no-current-candles",
-                                     details(symbol: symbol, bars: bars, now: now))
+        let market: RadarTradingMarket = MarketCandidateFilter.isGermanSymbol(symbol) ? .germany : .unitedStates
+        let phase = market.phase(at: Date(timeIntervalSince1970: TimeInterval(now)))
+        let reason = bars.last.map { $0.minuteEpochSeconds > now + 60 ? "future" : "stale" } ?? "empty"
+        let level: AppDiagnostics.Level = reason == "stale" && phase != .regular ? .info : .warning
+        AppDiagnostics.shared.record(level, "Yahoo", "no-current-candles",
+            details(symbol: symbol, bars: bars, now: now) + " phase=\(phase) reason=\(reason)")
     }
 
     static func logAccepted(symbol: String, bars: [MinuteBar], now: Int64) {

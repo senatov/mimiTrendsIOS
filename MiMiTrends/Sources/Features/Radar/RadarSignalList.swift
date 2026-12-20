@@ -360,3 +360,25 @@ private struct RadarSignalItem: Identifiable {
     let signal: ScanResult
     var id: String { "\(signal.symbol)|\(signal.signalSource)|\(signal.signalEpochMillis)" }
 }
+
+struct RadarSignalColumnLines: View {
+    let widths: RadarSignalColumnWidths
+    let color: Color
+    let horizontalInset: CGFloat
+
+    var body: some View {
+        GeometryReader { geometry in
+            Path { path in
+                var x = horizontalInset + widths.company
+                for width in [widths.event, widths.movement, widths.window, widths.price] {
+                    path.move(to: CGPoint(x: x, y: 0))
+                    path.addLine(to: CGPoint(x: x, y: geometry.size.height))
+                    x += width
+                }
+            }
+            .stroke(color, lineWidth: 1)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}

@@ -5,6 +5,19 @@ import XCTest
 final class MarketPageQuoteTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_793_617_200) // 2026-11-02 12:00 Berlin
 
+    @MainActor
+    func testRefusedPageDoesNotBlockOtherRegions() async {
+        let refusals = LSPageRefusals()
+        let start = ContinuousClock.now
+        await refusals.pause(.langSchwarzAmerica, now: start)
+        let blocked = await refusals.canRequest(.langSchwarzAmerica, now: start + .seconds(299))
+        let other = await refusals.canRequest(.langSchwarzGermany, now: start)
+        let retry = await refusals.canRequest(.langSchwarzAmerica, now: start + .seconds(300))
+        XCTAssertFalse(blocked)
+        XCTAssertTrue(other)
+        XCTAssertTrue(retry)
+    }
+
     func testLangSchwarzConvertsUSDAndRejectsStaleRows() throws {
         let fresh = row(wkn: "A0WMPJ", item: "41849", bid: "33,5500&nbsp;€",
                         ask: "33,6000&nbsp;€", time: "11:59:30")

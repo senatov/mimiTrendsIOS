@@ -1,6 +1,7 @@
 import Foundation
 
 struct LangSchwarzQuoteSource: Sendable {
+    private let refusals = LSPageRefusals()
     private let session: URLSession
     private let endpoints: [ProviderEndpoint] = [
         .langSchwarzGermany, .langSchwarzStoxx, .langSchwarzEurope, .langSchwarzAmerica
@@ -11,13 +12,20 @@ struct LangSchwarzQuoteSource: Sendable {
     func loadQuotes() async throws -> [MarketPageQuote] {
         let pages = await withTaskGroup(of: (ProviderEndpoint, String?).self) { tasks in
             for endpoint in endpoints {
-                tasks.addTask { [session] in
+                guard await refusals.canRequest(endpoint) else { continue }
+                tasks.addTask { [session, refusals] in
                     do {
                         var request = URLRequest(url: ProviderEndpointStore.url(for: endpoint))
                         request.timeoutInterval = 15
                         request.cachePolicy = .reloadIgnoringLocalCacheData
                         request.setValue("text/html", forHTTPHeaderField: "Accept")
                         let (data, response) = try await BrowserPageRequest.send(request, using: session)
+                        if (response as? HTTPURLResponse)?.statusCode == 403 {
+                            await refusals.pause(endpoint)
+                            AppDiagnostics.shared.record(.warning, "Lang & Schwarz", "page-refused",
+                                "endpoint=\(endpoint.rawValue) status=403 retrySeconds=300")
+                            return (endpoint, nil)
+                        }
                         guard let http = response as? HTTPURLResponse, http.statusCode == 200,
                               http.url?.scheme == "https", http.url?.host == "www.ls-tc.de",
                               data.count <= 3_000_000, let html = String(data: data, encoding: .utf8) else {
@@ -186,5 +194,19 @@ enum LangSchwarzMarketSession {
         guard let weekday = parts.weekday, (2...6).contains(weekday),
               let hour = parts.hour, let minute = parts.minute else { return false }
         return (start..<end).contains(hour * 60 + minute)
+    }
+}
+
+/// Keep partial successes from retrying a refused page every 30 seconds.
+actor LSPageRefusals {
+    private var deadlines: [ProviderEndpoint: ContinuousClock.Instant] = [:]
+
+    func pause(_ endpoint: ProviderEndpoint, now: ContinuousClock.Instant = .now) {
+        deadlines[endpoint] = now + .seconds(300)
+    }
+
+    func canRequest(_ endpoint: ProviderEndpoint, now: ContinuousClock.Instant = .now) -> Bool {
+        guard let deadline = deadlines[endpoint] else { return true }
+        return now >= deadline
     }
 }
