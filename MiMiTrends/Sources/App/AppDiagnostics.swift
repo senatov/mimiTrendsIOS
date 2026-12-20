@@ -17,6 +17,61 @@ final class AppDiagnostics: @unchecked Sendable {
         return result == KERN_SUCCESS ? Int(info.phys_footprint / 1_048_576) : -1
     }
 
+    static let verbose = ProcessInfo.processInfo.environment["MIMITRENDS_VERBOSE_LOG"] == "1"
+
+    static func milliseconds(_ duration: Duration) -> Int {
+        let parts = duration.components
+        return Int(parts.seconds * 1_000 + parts.attoseconds / 1_000_000_000_000_000)
+    }
+
+    private struct HTTPStats {
+        var count = 0
+        var bytes = 0
+        var totalMs = 0
+        var maxMs = 0
+    }
+
+    // Only the diagnostics queue accesses these counters.
+    private var summaryGeneration = 0
+    private var fastResponses: [String: HTTPStats] = [:]
+
+    func recordResponse(host: String, status: Int?, bytes: Int, elapsedMs: Int,
+                        verbose: Bool = AppDiagnostics.verbose, details: @autoclosure () -> String) {
+        guard !verbose, let status, (200..<300).contains(status), elapsedMs < 1_000 else {
+            let warning = status == nil || (status ?? 0) >= 400 || elapsedMs >= 3_000
+            record(warning ? .warning : .info, "HTTP", "request-finish", details())
+            return
+        }
+        queue.async { [self] in
+            if fastResponses.isEmpty {
+                summaryGeneration &+= 1
+                let generation = summaryGeneration
+                queue.asyncAfter(deadline: .now() + 60) { [weak self] in
+                    guard let self, self.summaryGeneration == generation else { return }
+                    self.writeHTTPSummary()
+                }
+            }
+            var stats = fastResponses[host] ?? HTTPStats()
+            stats.count += 1
+            stats.bytes += bytes
+            stats.totalMs += elapsedMs
+            stats.maxMs = max(stats.maxMs, elapsedMs)
+            fastResponses[host] = stats
+        }
+    }
+
+    func flushHTTPSummary() {
+        queue.async { [self] in writeHTTPSummary() }
+    }
+
+    private func writeHTTPSummary() {
+        for (host, stats) in fastResponses {
+            append(consoleLine(.info, "HTTP", "fast-success",
+                 "host=\(host) count=\(stats.count) bytes=\(stats.bytes) meanMs=\(stats.totalMs / stats.count) maxMs=\(stats.maxMs)"))
+        }
+        fastResponses.removeAll()
+    }
+
     enum Level: String {
         case info = "INFO"
         case warning = "WARN"
@@ -41,13 +96,18 @@ final class AppDiagnostics: @unchecked Sendable {
     }
 
     func record(_ level: Level = .info, _ component: String, _ event: String, _ details: String = "") {
+        let line = consoleLine(level, component, event, details)
+        queue.async { [self] in append(line) }
+    }
+
+    private func consoleLine(_ level: Level, _ component: String, _ event: String, _ details: String) -> String {
         let line = "\(Self.timestamp()) \(level.rawValue) [\(component)] \(event)\(details.isEmpty ? "" : " \(details)")"
         switch level {
         case .info: console.info("\(line, privacy: .public)")
         case .warning: console.warning("\(line, privacy: .public)")
         case .error: console.error("\(line, privacy: .public)")
         }
-        queue.async { [self] in append(line) }
+        return line
     }
 
     func fileURL() -> URL? {
@@ -103,7 +163,7 @@ final class AppDiagnostics: @unchecked Sendable {
     }
 
     private static func timestamp() -> String {
-        Date.now.ISO8601Format()
+        Date.ISO8601FormatStyle(includingFractionalSeconds: true).format(.now)
     }
 
     private static func createEmptyLog(at url: URL) throws {

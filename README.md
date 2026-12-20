@@ -58,7 +58,9 @@ Radar is designed to be approachable for people new to market terminology: each 
 
 ## Diagnostics
 
-During active Radar scans, `candidate-scan` reports candidate preparation time, process memory footprint in MiB (-1 if unavailable), cached EIX membership count and cancellation state every five minutes and for scans taking at least three seconds. Compare repeated samples under similar workloads. This duration includes provider waits and does not measure UI stalls. Database opening failures include the stage and SQLite code. A zero code can accompany an application-level schema rejection.
+Diagnostic timestamps use UTC with milliseconds. HTTP 2xx responses under one second are summarized per host as `fast-success` after 60 seconds or when entering the background. The mean and maximum cover only these fast responses. Slower responses, non-2xx statuses and transport failures retain individual records. Responses taking at least three seconds are warnings. For individual request starts, fast responses and accepted Yahoo candles, launch with `MIMITRENDS_VERBOSE_LOG=1`. Request targets omit query strings, user credentials and fragments.
+
+During active Radar scans, `candidate-scan` reports candidate preparation time in milliseconds (`elapsedMs`), process memory footprint in MiB (-1 if unavailable), cached EIX membership count and cancellation state every five minutes and for scans taking at least three seconds. Compare repeated samples under similar workloads. This duration includes provider waits and does not measure UI stalls. Database opening failures include the stage and SQLite code. A zero code can accompany an application-level schema rejection.
 
 Radar keeps a validated EIX snapshot over the Berlin weekend and still attempts a refresh if no usable snapshot exists. L&S requests EUR/USD conversion only when a bid field contains a dollar sign. A 403 pauses that region for five minutes within the quote source while other regions can continue. Yahoo candle rejections include the market phase and reason. Stale bars outside regular hours are informational and remain excluded from signals.
 

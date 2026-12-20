@@ -38,6 +38,7 @@ struct MiMiTrendsApp: App {
         .defaultSize(width: 1180, height: 780)
         #endif
         .onChange(of: scenePhase) { _, phase in
+            if phase == .background { AppDiagnostics.shared.flushHTTPSummary() }
             AppDiagnostics.shared.record(.info, "App", "scene-phase", "phase=\(phase)")
         }
     }

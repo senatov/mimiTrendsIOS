@@ -43,7 +43,7 @@ actor MarketRadarScanner {
             if slow || .now >= nextSample {
                 if .now >= nextSample { nextSample = .now + .seconds(300) }
                 AppDiagnostics.shared.record(slow ? .warning : .info, "Radar", "candidate-scan",
-                    "elapsed=\(elapsed) footprintMiB=\(AppDiagnostics.footprintMiB()) cachedISINs=\(eixISINs.count) cancelled=\(Task.isCancelled)")
+                    "elapsedMs=\(AppDiagnostics.milliseconds(elapsed)) footprintMiB=\(AppDiagnostics.footprintMiB()) cachedISINs=\(eixISINs.count) cancelled=\(Task.isCancelled)")
             }
         }
         let sessions = RadarTradingSessions(at: Date())
@@ -303,6 +303,7 @@ actor MarketRadarScanner {
     func scanCandles(_ cycle: MarketRadarCycle, enabled: Bool,
                      prioritySymbol: String? = nil,
                      retainedSymbols: [String] = []) async -> (cycle: MarketRadarCycle, recordedSignal: Bool, recheckedSignal: Bool) {
+        let batchStart = ContinuousClock.now
         let symbols = cycle.candidates.map(\.symbol)
         queueTiming.update(symbols: enabled ? symbols : [], now: Date())
         candleOutcomes = candleOutcomes.filter { symbols.contains($0.key) }
@@ -386,7 +387,7 @@ actor MarketRadarScanner {
             unsupported: unsupported, errors: errors,
             issues: issues, activeSymbols: [], lastUpdatedAt: Date())
         AppDiagnostics.shared.record(.info, "Radar", "candle-scan-progress",
-            "round=\(candleScanRound) checked=\(progress.processed)/\(progress.total) usable=\(successful) skipped=\(progress.skipped) noRecent=\(noRecent) noVolume=\(noVolume) unsupported=\(unsupported) errors=\(errors)")
+            "elapsedMs=\(AppDiagnostics.milliseconds(batchStart.duration(to: .now))) round=\(candleScanRound) checked=\(progress.processed)/\(progress.total) usable=\(successful) skipped=\(progress.skipped) noRecent=\(noRecent) noVolume=\(noVolume) unsupported=\(unsupported) errors=\(errors)")
         return (cycle.reporting(progress, cooldown: candleCooldownUntil ?? cycle.yahooCooldownUntil),
                 recordedSignal, recheckedSignal)
     }

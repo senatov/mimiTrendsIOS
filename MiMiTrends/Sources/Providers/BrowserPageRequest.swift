@@ -32,20 +32,22 @@ enum BrowserPageRequest {
         let request = configured(original)
         let id = String(UUID().uuidString.prefix(8))
         let target = diagnosticTarget(request.url)
-        let startedAt = Date()
-        AppDiagnostics.shared.record(.info, "HTTP", "request-start",
+        let startedAt = ContinuousClock.now
+        if AppDiagnostics.verbose {
+            AppDiagnostics.shared.record(.info, "HTTP", "request-start",
                                      "id=\(id) method=\(request.httpMethod ?? "GET") target=\(target)")
+        }
         do {
             let (data, response) = try await session.data(for: request)
             let status = (response as? HTTPURLResponse)?.statusCode
-            let elapsedMillis = Int(Date().timeIntervalSince(startedAt) * 1_000)
-            AppDiagnostics.shared.record((status ?? 0) >= 400 ? .warning : .info,
-                                         "HTTP", "request-finish",
-                                         "id=\(id) status=\(status.map(String.init) ?? "none") bytes=\(data.count) elapsedMs=\(elapsedMillis) target=\(diagnosticTarget(response.url))")
+            let elapsedMillis = AppDiagnostics.milliseconds(startedAt.duration(to: .now))
+            AppDiagnostics.shared.recordResponse(
+                host: response.url?.host ?? "unknown", status: status, bytes: data.count, elapsedMs: elapsedMillis,
+                details: "id=\(id) method=\(request.httpMethod ?? "GET") status=\(status.map(String.init) ?? "none") bytes=\(data.count) elapsedMs=\(elapsedMillis) target=\(diagnosticTarget(response.url))")
             return (data, response)
         } catch {
             let failure = error as NSError
-            let elapsedMillis = Int(Date().timeIntervalSince(startedAt) * 1_000)
+            let elapsedMillis = AppDiagnostics.milliseconds(startedAt.duration(to: .now))
             let level: AppDiagnostics.Level = error is CancellationError ||
                 (failure.domain == NSURLErrorDomain && failure.code == NSURLErrorCancelled)
                 ? .info : .warning

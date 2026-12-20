@@ -16,6 +16,7 @@ enum RadarMarketDataPolicy {
     }
 
     static func logAccepted(symbol: String, bars: [MinuteBar], now: Int64) {
+        guard AppDiagnostics.verbose else { return }
         AppDiagnostics.shared.record(.info, "Yahoo", "candles-accepted",
                                      details(symbol: symbol, bars: bars, now: now))
     }
