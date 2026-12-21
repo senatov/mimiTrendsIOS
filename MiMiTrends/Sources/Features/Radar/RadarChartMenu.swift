@@ -46,7 +46,7 @@ struct RadarMenuSignal {
     let command: Binding<RadarMenuCommand?>
     let selected: Bool
     let filing: URL?
-    let timing: [String]
+    let details: [String]
 }
 
 extension View {
@@ -58,6 +58,7 @@ extension View {
 private struct RadarChartMenu: ViewModifier {
     @Environment(\.openURL) private var openURL
     @AppStorage(RadarChartProvider.preferenceKey) private var provider = RadarChartProvider.yahoo
+    @State private var showingInfo = false
     @State private var opening = false
     @State private var failedProvider: RadarChartProvider?
     let symbol: String
@@ -83,13 +84,18 @@ private struct RadarChartMenu: ViewModifier {
                 ForEach(RadarChartProvider.allCases.filter { $0 != provider }) { site in
                     chartButton(site)
                 }
-                if let signal {
+                Divider()
+                Button { Self.copy(details) } label: {
+                    RadarMenuLabel("Copy Stock Details", "doc.on.doc", .blue)
+                }
+                #if !os(macOS)
+                shareAction
+                infoAction
+                #endif
+                if let signal, signal.filing != nil {
                     Divider()
-                    ForEach(signal.timing, id: \.self) { Text($0) }
-                    if signal.filing != nil {
-                        Button(role: .destructive) { signal.command.wrappedValue = .hide } label: {
-                            RadarMenuLabel("Remove from Radar", "eye.slash", .red)
-                        }
+                    Button(role: .destructive) { signal.command.wrappedValue = .hide } label: {
+                        RadarMenuLabel("Remove from Radar", "eye.slash", .red)
                     }
                 }
             }
@@ -99,6 +105,12 @@ private struct RadarChartMenu: ViewModifier {
                     chartButton(site)
                 }
             }
+            .alert("Stock Information", isPresented: $showingInfo) {
+                Button("Copy Details") { Self.copy(details) }
+                Button("Done", role: .cancel) {}
+            } message: {
+                Text(details)
+            }
             .alert("Chart unavailable", isPresented: Binding(
                 get: { failedProvider != nil },
                 set: { if !$0 { failedProvider = nil } }
@@ -107,6 +119,40 @@ private struct RadarChartMenu: ViewModifier {
             } message: { failed in
                 Text("Could not open the chart for \(symbol) in \(failed.rawValue).")
             }
+    }
+
+    private var details: String {
+        var lines = [name, "Ticker: \(symbol)"]
+        if let isin, !isin.isEmpty { lines.append("ISIN: \(isin)") }
+        if let signal { lines.append(contentsOf: signal.details) }
+        return lines.joined(separator: "\n")
+    }
+
+    private var shareAction: some View {
+        #if os(macOS)
+        let text = details
+        return Button {
+            guard let view = NSApp.keyWindow?.contentView else { return }
+            let point = view.convert(view.window?.mouseLocationOutsideOfEventStream ?? .zero, from: nil)
+            NSSharingServicePicker(items: [text]).show(relativeTo: NSRect(origin: point, size: .zero),
+                                                       of: view, preferredEdge: .minY)
+        } label: {
+            RadarMenuLabel("Share Stock Details…", "square.and.arrow.up", .purple, quick: true)
+        }
+        .help("Share Stock Details")
+        #else
+        ShareLink(item: details) {
+            RadarMenuLabel("Share Stock Details…", "square.and.arrow.up", .purple, quick: true)
+        }
+        .help("Share Stock Details")
+        #endif
+    }
+
+    private var infoAction: some View {
+        Button { showingInfo = true } label: {
+            RadarMenuLabel("Get Info", "info.circle", .teal, quick: true)
+        }
+        .help("Get Info")
     }
 
     private var quickActions: some View {
@@ -122,9 +168,12 @@ private struct RadarChartMenu: ViewModifier {
             copyButton("Copy Company Name", "building.2", .indigo, name)
             copyButton("Copy Search Keyword", "text.magnifyingglass", .purple,
                        RadarSearchKeyword.from(companyName: name, symbol: symbol))
-            if let isin, !isin.isEmpty {
-                copyButton("Copy ISIN", "barcode", .orange, isin)
-            }
+            copyButton("Copy ISIN", "barcode", .orange, isin ?? "")
+                .disabled(isin?.isEmpty != false)
+            #if os(macOS)
+            shareAction
+            infoAction
+            #endif
         }
         #if os(macOS)
         .controlGroupStyle(.palette)

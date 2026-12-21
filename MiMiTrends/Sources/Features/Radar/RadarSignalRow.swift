@@ -55,7 +55,7 @@ struct RadarSignalRow: View {
         .radarChartMenu(
             symbol: signal.symbol, isin: instrumentISIN, name: companyName,
             signal: RadarMenuSignal(command: $menuCommand, selected: isSelected,
-                                    filing: insiderPurchases.first?.documentURL, timing: eventTimes)
+                                    filing: insiderPurchases.first?.documentURL, details: [eventLabel] + eventTimes)
         )
     }
 
