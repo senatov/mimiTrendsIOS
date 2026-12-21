@@ -49,14 +49,23 @@ struct RadarChartPoint: Identifiable {
 struct RadarChartData {
     let range: RadarChartRange
     let bars: [MinuteBar]
+    let canFocus: Bool
     let fastEMA: [RadarChartPoint]
     let slowEMA: [RadarChartPoint]
     let trend30: [RadarChartPoint]
 
+    func visibleTrades(_ trades: [BrokerTradePosition]) -> [BrokerTradePosition] {
+        guard let first = bars.first?.minuteEpochSeconds,
+              let last = bars.last?.minuteEpochSeconds else { return [] }
+        return Array(trades.filter {
+            $0.entryEpochSeconds <= last && ($0.exitEpochSeconds ?? Int64.max) >= first
+        }.suffix(100))
+    }
+
     init(
         allBars: [MinuteBar], range: RadarChartRange,
         nowEpochSeconds: Int64, latestLimit: Int = 60,
-        focusEpochSeconds: Int64? = nil
+        focusEpochSeconds: Int64? = nil, showingFocus: Bool = true
     ) {
         self.range = range
         let ranged: [MinuteBar]
@@ -67,16 +76,18 @@ struct RadarChartData {
         } else {
             ranged = Array(allBars.suffix(latestLimit))
         }
-        let selected: [MinuteBar]
+        let focused: [MinuteBar]
         if let focusEpochSeconds,
            let focusIndex = ranged.indices.min(by: {
                abs(ranged[$0].minuteEpochSeconds - focusEpochSeconds) <
                    abs(ranged[$1].minuteEpochSeconds - focusEpochSeconds)
            }), abs(ranged[focusIndex].minuteEpochSeconds - focusEpochSeconds) <= 90 {
-            selected = Array(ranged[max(0, focusIndex - 12)...min(ranged.count - 1, focusIndex + 60)])
+            focused = Array(ranged[max(0, focusIndex - 12)...min(ranged.count - 1, focusIndex + 60)])
         } else {
-            selected = ranged
+            focused = ranged
         }
+        canFocus = focused.count < ranged.count
+        let selected = showingFocus ? focused : ranged
         bars = selected
         let gapLimit: Int64 = range.usesDailyBars ? 4 * 86_400 : 60
         fastEMA = Self.ema(

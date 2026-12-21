@@ -102,6 +102,33 @@ final class RadarChartDataTests: XCTestCase {
         XCTAssertFalse(RadarChartRange.trades.usesDailyBars)
     }
 
+    func testFocusRequiresDifferentVisibleBarsInEitherMode() {
+        let bars = (1...100).map { bar(minute: Int64($0), close: 10) }
+        for focused in [true, false] {
+            let data = RadarChartData(allBars: bars, range: .oneHour, nowEpochSeconds: 6000,
+                                      focusEpochSeconds: 6000, showingFocus: focused)
+            XCTAssertTrue(data.canFocus)
+            XCTAssertEqual(data.bars.count, focused ? 13 : 61)
+            let same = RadarChartData(allBars: bars, range: .oneHour, nowEpochSeconds: 6000,
+                                      focusEpochSeconds: 2700, showingFocus: focused)
+            XCTAssertFalse(same.canFocus)
+            XCTAssertEqual(same.bars.count, 61)
+        }
+    }
+
+    func testTradeToggleUsesFocusedIntervalAndIncludesOpenPositions() {
+        let bars = (1...100).map { bar(minute: Int64($0), close: 10) }
+        let data = RadarChartData(allBars: bars, range: .oneHour, nowEpochSeconds: 6000,
+                                  focusEpochSeconds: 6000)
+        func position(_ entry: Int64, _ exit: Int64?) -> BrokerTradePosition {
+            BrokerTradePosition(id: String(entry), symbol: "TEST", quantity: 1,
+                                entryEpochSeconds: entry, entryPrice: 10, exitEpochSeconds: exit,
+                                exitPrice: nil, profitAmount: nil, profitPercent: nil, currency: "EUR")
+        }
+        XCTAssertTrue(data.visibleTrades([position(3000, 4000), position(6001, nil)]).isEmpty)
+        XCTAssertEqual(data.visibleTrades([position(3000, nil), position(6000, nil)]).count, 2)
+    }
+
     private func bar(minute: Int64, close: Double) -> MinuteBar {
         MinuteBar(
             symbol: "TEST", minuteEpochSeconds: minute * 60,

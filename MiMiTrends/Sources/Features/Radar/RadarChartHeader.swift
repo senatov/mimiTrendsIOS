@@ -14,7 +14,6 @@ struct RadarChartHeader: View {
     let rates: DisplayCurrencyRates?
     let currency: String
     let hasTrades: Bool
-    let outsideTradeCount: Int
     let focusAvailable: Bool
     @Binding var showingTrades: Bool
     @Binding var showingSignalFocus: Bool
@@ -53,16 +52,6 @@ struct RadarChartHeader: View {
                     .frame(width: 320)
                 }
             }
-            if hasTrades && outsideTradeCount > 0 && range != .trades {
-                HStack(spacing: 10) {
-                    Text("\(outsideTradeCount) imported \(outsideTradeCount == 1 ? "trade" : "trades") outside \(range.title)")
-                        .font(.body).foregroundStyle(ink.secondary)
-                    TrendsActionButton(title: "Show trade history", systemImage: "clock.arrow.circlepath", tint: .purple) {
-                        range = .trades
-                        showingTrades = true
-                    }
-                }
-            }
             Spacer(minLength: 0)
             chartControls
         }
@@ -80,17 +69,8 @@ struct RadarChartHeader: View {
 
     private var chartControls: some View {
         HStack(spacing: 12) {
-            TrendsActionButton(title: "Signal focus", systemImage: "scope",
-                               glass: true,
-                               tint: showingSignalFocus && focusAvailable ? .purple : .blue) {
-                showingSignalFocus = true
-            }
-            .disabled(!focusAvailable)
-            .accessibilityValue(showingSignalFocus && focusAvailable ? "Selected" : "Not selected")
-            TrendsActionButton(title: "Full history", systemImage: "chart.xyaxis.line",
-                               glass: true,
-                               tint: showingSignalFocus && focusAvailable ? .blue : .purple) {
-                showingSignalFocus = false
+            if focusAvailable {
+                RadarFocusButton(showingFocus: $showingSignalFocus)
             }
             if hasTrades {
                 TrendsActionButton(title: "Trades", systemImage: "point.topleft.down.curvedto.point.bottomright.up",
@@ -217,5 +197,17 @@ enum RadarChartTimestamp {
             "\(day: .twoDigits).\(month: .twoDigits) \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)",
             locale: Locale(identifier: "en_US_POSIX"), timeZone: .current, calendar: Calendar(identifier: .gregorian)
         ))
+    }
+}
+
+struct RadarFocusButton: View {
+    @Binding var showingFocus: Bool
+
+    var body: some View {
+        TrendsActionButton(title: showingFocus ? "Full history" : "Signal focus",
+                           systemImage: showingFocus ? "chart.xyaxis.line" : "scope",
+                           glass: true, tint: .blue) {
+            showingFocus.toggle()
+        }
     }
 }

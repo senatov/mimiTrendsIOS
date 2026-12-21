@@ -19,7 +19,7 @@ struct LSQuoteHistoryChart: View {
     @State private var cursorPinned = false
     @State private var errorMessage: String?
 
-    private var visibleObservations: [LSQuoteObservation] {
+    private func observationsInRange(focused: Bool) -> [LSQuoteObservation] {
         let ranged: [LSQuoteObservation]
         if let seconds = effectiveRange.seconds {
             let cutoff = Int64(Date().timeIntervalSince1970 * 1_000) - seconds * 1_000
@@ -29,7 +29,7 @@ struct LSQuoteHistoryChart: View {
         } else {
             ranged = observations
         }
-        guard showingSignalFocus, let signal, !ranged.isEmpty else { return ranged }
+        guard focused, let signal, !ranged.isEmpty else { return ranged }
         let signalMillis = signal.signalEpochMillis
         guard let index = ranged.indices.min(by: {
             abs(ranged[$0].observedAtMillis - signalMillis) < abs(ranged[$1].observedAtMillis - signalMillis)
@@ -39,11 +39,13 @@ struct LSQuoteHistoryChart: View {
         return Array(ranged[lower..<max(index + 1, upper)])
     }
 
+    private var visibleObservations: [LSQuoteObservation] {
+        observationsInRange(focused: showingSignalFocus)
+    }
+
     private var focusAvailable: Bool {
-        guard let signal, let nearest = visibleObservations.min(by: {
-            abs($0.observedAtMillis - signal.signalEpochMillis) < abs($1.observedAtMillis - signal.signalEpochMillis)
-        }) else { return false }
-        return abs(nearest.observedAtMillis - signal.signalEpochMillis) <= 90_000
+        errorMessage == nil && signal != nil &&
+            observationsInRange(focused: true).count < observationsInRange(focused: false).count
     }
 
     private var displayedQuote: LSQuoteObservation? {
@@ -63,7 +65,9 @@ struct LSQuoteHistoryChart: View {
             RadarControlStrip {
                 header.radarArrival(symbol)
                 Spacer(minLength: 0)
-                viewControls
+                if focusAvailable {
+                    RadarFocusButton(showingFocus: $showingSignalFocus)
+                }
                 Spacer(minLength: 0)
                 rangeControls
             }
@@ -134,24 +138,6 @@ struct LSQuoteHistoryChart: View {
             }
         }
         .lineLimit(1)
-    }
-
-    private var viewControls: some View {
-        HStack(spacing: 8) {
-            Text("View:")
-                .font(.body)
-                .tracking(0.8)
-                .foregroundStyle(ink.secondary)
-            TrendsActionButton(title: "Signal focus", systemImage: "scope", glass: true,
-                               tint: showingSignalFocus && focusAvailable ? .purple : .blue) {
-                showingSignalFocus = true
-            }
-            .disabled(!focusAvailable)
-            TrendsActionButton(title: "Full history", systemImage: "chart.xyaxis.line", glass: true,
-                               tint: showingSignalFocus && focusAvailable ? .blue : .purple) {
-                showingSignalFocus = false
-            }
-        }
     }
 
     private var rangeControls: some View {

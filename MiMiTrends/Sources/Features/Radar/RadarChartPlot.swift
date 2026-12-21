@@ -29,13 +29,7 @@ struct RadarChartPlot: View {
         return data.bars.first { $0.minuteEpochSeconds == selectedMinute }
     }
 
-    private var visibleTrades: [BrokerTradePosition] {
-        guard let first = data.bars.first?.minuteEpochSeconds,
-              let last = data.bars.last?.minuteEpochSeconds else { return [] }
-        return trades.filter { trade in
-            trade.entryEpochSeconds <= last && (trade.exitEpochSeconds ?? Int64.max) >= first
-        }.suffix(100).map { $0 }
-    }
+    private var visibleTrades: [BrokerTradePosition] { data.visibleTrades(trades) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {

@@ -34,24 +34,9 @@ struct RadarChartPreview: View {
             allBars: convertedBars ?? [],
             range: range,
             nowEpochSeconds: Int64(Date().timeIntervalSince1970),
-            focusEpochSeconds: showingSignalFocus && focusAvailable ? signalEpochSeconds : nil
+            focusEpochSeconds: range.usesDailyBars ? nil : chartSignal.map { $0.signalEpochMillis / 1_000 },
+            showingFocus: showingSignalFocus
         )
-    }
-
-    private var signalEpochSeconds: Int64? { signal.map { $0.signalEpochMillis / 1_000 } }
-
-    private var focusAvailable: Bool {
-        guard !range.usesDailyBars, let signalEpochSeconds else { return false }
-        let bars = convertedBars ?? []
-        let rangeBars: [MinuteBar]
-        if range == .trades { rangeBars = bars }
-        else if let seconds = range.seconds {
-            rangeBars = bars.filter { $0.minuteEpochSeconds >= Int64(Date().timeIntervalSince1970) - seconds }
-        } else { rangeBars = Array(bars.suffix(60)) }
-        guard let nearest = RadarChartData.nearestBar(
-            to: Date(timeIntervalSince1970: TimeInterval(signalEpochSeconds)), in: rangeBars
-        ) else { return false }
-        return abs(nearest.minuteEpochSeconds - signalEpochSeconds) <= 90
     }
 
     private var chartSignal: ScanResult? { range == .trades ? nil : signal }
@@ -108,24 +93,23 @@ struct RadarChartPreview: View {
     }
 
     private func chartContent(availableHeight: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let data = chartData
+        let trades = chartTrades
+        let hasChart = !data.bars.isEmpty && (range.usesDailyBars ? dailyError : errorMessage) == nil
+        return VStack(alignment: .leading, spacing: 8) {
             RadarChartHeader(
                 symbol: symbol, companyName: companyName, metadata: companyMetadata,
                 signal: chartSignal,
                 eventBar: chartSignal?.eventCandle ?? allBars.first(where: {
                     $0.minuteEpochSeconds == (chartSignal?.signalEpochMillis ?? 0) / 1_000
                 }),
-                lastBar: chartData.bars.last, rates: currencyRates,
-                currency: displayCurrency, hasTrades: !chartTrades.isEmpty,
-                outsideTradeCount: outsideTradeCount,
-                focusAvailable: focusAvailable,
+                lastBar: data.bars.last, rates: currencyRates,
+                currency: displayCurrency,
+                hasTrades: hasChart && !data.visibleTrades(trades).isEmpty,
+                focusAvailable: hasChart && data.canFocus,
                 showingTrades: $showingTrades, showingSignalFocus: $showingSignalFocus, range: rangeSelection
             )
-            if chartTrades.count < importedTrades.count {
-                Text("Some imported trades could not be converted to \(displayCurrency).")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            if (range.usesDailyBars ? isLoadingDaily : isLoading) && chartData.bars.isEmpty {
+            if (range.usesDailyBars ? isLoadingDaily : isLoading) && data.bars.isEmpty {
                 ProgressView(range.usesDailyBars ? "Loading daily price history" : "Loading chart history")
                     .frame(maxWidth: .infinity, minHeight: 180)
             } else if let message = range.usesDailyBars ? dailyError : errorMessage {
@@ -135,7 +119,7 @@ struct RadarChartPreview: View {
                 ContentUnavailableView("Exchange rate unavailable", systemImage: "eurosign.arrow.circlepath",
                                        description: Text("Waiting for ECB reference rates to show this chart in \(displayCurrency)."))
                     .frame(maxWidth: .infinity, minHeight: 180)
-            } else if chartData.bars.isEmpty {
+            } else if data.bars.isEmpty {
                 ContentUnavailableView(
                     "No prices in \(range.title)",
                     systemImage: "chart.xyaxis.line",
@@ -149,19 +133,19 @@ struct RadarChartPreview: View {
                 .frame(maxWidth: .infinity, minHeight: 180)
             } else {
                 RadarChartPlot(
-                    data: chartData, symbol: symbol,
+                    data: data, symbol: symbol,
                     displayCurrency: displayCurrency,
                     signal: chartSignal,
                     signalEntryPrice: chartSignalEntryPrice,
-                    trades: showingTrades ? chartTrades : [],
+                    trades: showingTrades ? trades : [],
                     priceHeight: max(140, availableHeight - 180),
                     volumeHeight: 60
                 )
                 .id(displayCurrency)
                 .radarArrival(symbol)
                 .zIndex(10)
-                if let last = chartData.bars.last {
-                    Text("\(chartData.bars.count) \(range.usesDailyBars ? "\(dailyProvider) daily" : "\(minuteProvider) minute") bars · latest \(Date(timeIntervalSince1970: TimeInterval(last.minuteEpochSeconds)).formatted(.dateTime.month().day().hour().minute())) · chart in \(chartCurrency) · trading time · closed sessions compressed")
+                if let last = data.bars.last {
+                    Text("\(data.bars.count) \(range.usesDailyBars ? "\(dailyProvider) daily" : "\(minuteProvider) minute") bars · latest \(Date(timeIntervalSince1970: TimeInterval(last.minuteEpochSeconds)).formatted(.dateTime.month().day().hour().minute())) · chart in \(chartCurrency) · trading time · closed sessions compressed")
                         .font(.subheadline.weight(.light))
                         .foregroundStyle(TrendsColors.supportingInk)
                 }
@@ -177,12 +161,6 @@ struct RadarChartPreview: View {
         let lower = max(first - 1_800, now - 6 * 86_400)
         let upper = min(last + 1_800, now)
         return lower <= upper ? lower...upper : nil
-    }
-
-    private var outsideTradeCount: Int {
-        guard let first = chartData.bars.first?.minuteEpochSeconds,
-              let last = chartData.bars.last?.minuteEpochSeconds else { return chartTrades.count }
-        return chartTrades.filter { $0.entryEpochSeconds > last || ($0.exitEpochSeconds ?? Int64.max) < first }.count
     }
 
     private var chartTrades: [BrokerTradePosition] {
