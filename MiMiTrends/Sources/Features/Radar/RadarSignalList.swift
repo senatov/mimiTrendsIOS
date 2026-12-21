@@ -28,6 +28,7 @@ struct RadarSignalList: View {
     @AppStorage("radar.sort.column.v1") private var storedSortColumn = RadarSortColumn.age.rawValue
     @AppStorage("radar.sort.ascending.v1") private var ascending = true
     @State private var columnWidthOverrides: [RadarSortColumn: CGFloat] = [:]
+    @FocusState private var listFocused: Bool
     @FocusState private var searchFocused: Bool
     @State private var coverageRequest: RadarCoverageRequest?
     private var sortColumn: RadarSortColumn {
@@ -148,28 +149,49 @@ struct RadarSignalList: View {
                 GeometryReader { _ in
                     let contentWidth = max(0, panelWidth - 22 - (compact ? 0 : scrollbarGutter))
                     let widths = fittedWidths(availableWidth: contentWidth - 16)
-                    ScrollView {
-                        LazyVStack(spacing: 0) {
-                            ForEach(sortedSignals.map(RadarSignalItem.init)) { item in
-                                RadarSignalRow(
-                                    signal: item.signal,
-                                    companyName: companyDisplayName(for: item.signal.symbol),
-                                    companyMetadata: companyMetadata[item.signal.symbol],
-                                    insiderPurchases: insiderPurchases[item.signal.symbol] ?? [],
-                                    instrumentISIN: item.signal.instrumentISIN ?? instrumentISINs[item.signal.symbol],
-                                    midpoint: midpoint(item.signal),
-                                    currencyRates: currencyRates,
-                                    displayCurrency: displayCurrency,
-                                    compact: compact,
-                                    isSelected: isSelected(item.signal),
-                                    widths: widths,
-                                    onHide: onHide,
-                                    onSelect: { onSelect(item.signal) },
-                                    onShowCoverage: { coverageRequest = $0 }
-                                )
-                                .accessibilityAddTraits(isSelected(item.signal) ? [.isSelected] : [])
-                                tableSeparator
+                    let items = sortedSignals.map(RadarSignalItem.init)
+                    ScrollViewReader { proxy in
+                        ScrollView {
+                            LazyVStack(spacing: 0) {
+                                ForEach(items) { item in
+                                    RadarSignalRow(
+                                        signal: item.signal,
+                                        companyName: companyDisplayName(for: item.signal.symbol),
+                                        companyMetadata: companyMetadata[item.signal.symbol],
+                                        insiderPurchases: insiderPurchases[item.signal.symbol] ?? [],
+                                        instrumentISIN: item.signal.instrumentISIN ?? instrumentISINs[item.signal.symbol],
+                                        midpoint: midpoint(item.signal),
+                                        currencyRates: currencyRates,
+                                        displayCurrency: displayCurrency,
+                                        compact: compact,
+                                        isSelected: isSelected(item.signal),
+                                        widths: widths,
+                                        onHide: onHide,
+                                        onSelect: {
+                                            listFocused = true
+                                            onSelect(item.signal)
+                                        },
+                                        onShowCoverage: { coverageRequest = $0 }
+                                    )
+                                    .id(item.id)
+                                    .accessibilityAddTraits(isSelected(item.signal) ? [.isSelected] : [])
+                                    tableSeparator
+                                }
                             }
+                        }
+                        .focusable()
+                        .focused($listFocused)
+                        .onKeyPress(keys: [.upArrow, .downArrow], phases: [.down, .repeat]) { key in
+                            guard key.modifiers.intersection([.command, .control, .option, .shift]).isEmpty,
+                                  !searchFocused else { return .ignored }
+                            let down = key.key == .downArrow
+                            let current = items.firstIndex { isSelected($0.signal) }
+                            let index = current.map { $0 + (down ? 1 : -1) } ?? (down ? 0 : items.count - 1)
+                            guard items.indices.contains(index) else { return .handled }
+                            let item = items[index]
+                            onSelect(item.signal)
+                            proxy.scrollTo(item.id)
+                            return .handled
                         }
                     }
                     .frame(width: contentWidth + (compact ? 0 : scrollbarGutter), alignment: .leading)
@@ -359,26 +381,4 @@ struct RadarSignalList: View {
 private struct RadarSignalItem: Identifiable {
     let signal: ScanResult
     var id: String { "\(signal.symbol)|\(signal.signalSource)|\(signal.signalEpochMillis)" }
-}
-
-struct RadarSignalColumnLines: View {
-    let widths: RadarSignalColumnWidths
-    let color: Color
-    let horizontalInset: CGFloat
-
-    var body: some View {
-        GeometryReader { geometry in
-            Path { path in
-                var x = horizontalInset + widths.company
-                for width in [widths.event, widths.movement, widths.window, widths.price] {
-                    path.move(to: CGPoint(x: x, y: 0))
-                    path.addLine(to: CGPoint(x: x, y: geometry.size.height))
-                    x += width
-                }
-            }
-            .stroke(color, lineWidth: 1)
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
 }

@@ -38,6 +38,8 @@ struct RadarSignalRow: View {
                 RadarSignalColumnLines(widths: widths, color: tableColor(.signalGrid), horizontalInset: 8)
             }
         }
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onSelect)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(companyName), \(signal.symbol)")
         .accessibilityHint(isWatch ? "Unconfirmed watch candidate. Open stock chart." : "Open stock chart")
@@ -78,8 +80,6 @@ struct RadarSignalRow: View {
             RadarInsiderPurchaseBadge(filings: insiderPurchases)
             ageText
         }
-        .contentShape(Rectangle())
-        .onTapGesture(perform: onSelect)
     }
 
     private var wideContent: some View {
@@ -87,14 +87,11 @@ struct RadarSignalRow: View {
             companyIdentity
             .padding(.horizontal, 6)
             .frame(width: widths.company, alignment: .leading)
-            .contentShape(Rectangle())
-            .onTapGesture(perform: onSelect)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     eventBadge
-                        .onTapGesture(perform: onSelect)
                     Spacer(minLength: 4)
-                    if signal.dataStatus != "MIDPOINT_JUMP" && !signal.isDisclosure && !signal.symbol.hasPrefix("LS:") { eventSparkline.onTapGesture(perform: onSelect) }
+                    if signal.dataStatus != "MIDPOINT_JUMP" && !signal.isDisclosure && !signal.symbol.hasPrefix("LS:") { eventSparkline }
                     Button {
                         onShowCoverage(RadarCoverageRequest(symbol: signal.symbol, companyName: companyName))
                     } label: {
@@ -118,23 +115,15 @@ struct RadarSignalRow: View {
             movement
                 .padding(.horizontal, 6)
                 .frame(width: widths.movement, alignment: .trailing)
-                .contentShape(Rectangle())
-                .onTapGesture(perform: onSelect)
             windowText
                 .padding(.horizontal, 6)
                 .frame(width: widths.window, alignment: .trailing)
-                .contentShape(Rectangle())
-                .onTapGesture(perform: onSelect)
             priceCell
                 .padding(.horizontal, 6)
                 .frame(width: widths.price, alignment: .trailing)
-                .contentShape(Rectangle())
-                .onTapGesture(perform: onSelect)
             ageText
                 .padding(.horizontal, 6)
                 .frame(width: widths.age, alignment: .trailing)
-                .contentShape(Rectangle())
-                .onTapGesture(perform: onSelect)
         }
         .font(tableTypography.font(size: tableTypography.size))
     }
@@ -237,8 +226,8 @@ struct RadarSignalRow: View {
     private var isWatch: Bool { RadarWatchCandidates.isWatch(signal) }
 
     private var backgroundColor: Color {
-        if isRapidDrop && !isBouncing { return tableColor(.criticalRow) }
-        return isSelected ? tableColor(.selectedRow) : tableColor(.signalRowFill)
+        if isSelected { return tableColor(.selectedRow) }
+        return tableColor(isRapidDrop && !isBouncing ? .criticalRow : .signalRowFill)
     }
 
     private var eventDate: Date {
@@ -349,4 +338,26 @@ enum RadarSearchKeyword {
         "AG", "SE", "INC", "INCORPORATED", "CORP", "CORPORATION", "PLC", "LTD", "LIMITED",
         "SA", "SAS", "SPA", "NV", "BV", "GMBH", "KG", "KGAA", "CO", "COMPANY"
     ]
+}
+
+struct RadarSignalColumnLines: View {
+    let widths: RadarSignalColumnWidths
+    let color: Color
+    let horizontalInset: CGFloat
+
+    var body: some View {
+        GeometryReader { geometry in
+            Path { path in
+                var x = horizontalInset + widths.company
+                for width in [widths.event, widths.movement, widths.window, widths.price] {
+                    path.move(to: CGPoint(x: x, y: 0))
+                    path.addLine(to: CGPoint(x: x, y: geometry.size.height))
+                    x += width
+                }
+            }
+            .stroke(color, lineWidth: 1)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
 }
