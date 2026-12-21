@@ -15,7 +15,8 @@ struct RadarInstrumentChart: View {
     let yahooEnabled: Bool
     let providerRevision: Int
     @State private var retryID = 0
-    @State private var resolvedSymbol: String?
+    @State private var listing: (instrument: String, ticker: String)?
+    private var resolvedSymbol: String? { listing?.instrument == symbol ? listing?.ticker : nil }
     @State private var resolutionError: String?
     @State private var showingQuotes = true
     @State private var showingSignalFocus = true
@@ -49,14 +50,14 @@ struct RadarInstrumentChart: View {
                         .disabled(!yahooEnabled)
                     TrendsActionButton(title: "L&S quotes", systemImage: "waveform.path", glass: true,
                                        tint: showingQuotes ? .purple : .blue) { showingQuotes = true }
-                    if let resolvedSymbol {
+                    if !showingQuotes, let resolvedSymbol {
                         Text("\(symbol) L&S instrument · \(resolvedSymbol) candles")
                             .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer(minLength: 0)
                 }
                 if showingQuotes || !yahooEnabled {
-                    LSQuoteHistoryChart(symbol: symbol, companyName: companyName, refreshID: refreshID,
+                    LSQuoteHistoryChart(symbol: symbol, ticker: resolvedSymbol ?? symbol, companyName: companyName, refreshID: refreshID,
                         range: Binding(get: { RadarChartRange(rawValue: rangeRaw) ?? .oneDay },
                                        set: { rangeRaw = $0.rawValue }),
                         signal: signal, showingSignalFocus: $showingSignalFocus)
@@ -73,14 +74,15 @@ struct RadarInstrumentChart: View {
                     ProgressView("Finding the candle listing…").frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
-            .task(id: "\(showingQuotes)|\(symbol)|\(providersReady)|\(yahooEnabled)|\(providerRevision)|\(retryID)") {
-                resolvedSymbol = nil
+            .task(id: "\(symbol)|\(providersReady)|\(yahooEnabled)|\(providerRevision)|\(retryID)") {
+                listing = nil
                 resolutionError = nil
-                guard !showingQuotes, providersReady, yahooEnabled else { return }
+                guard providersReady, yahooEnabled else { return }
                 do {
+                    if showingQuotes { try await Task.sleep(for: .milliseconds(350)) }
                     let result = try await LSChartInstrumentResolver.shared.resolve(symbol)
                     guard !Task.isCancelled else { return }
-                    resolvedSymbol = result
+                    listing = (symbol, result)
                 } catch {
                     guard !Task.isCancelled else { return }
                     resolutionError = MarketRadarErrorDescription.message(error, provider: "Candle listing")

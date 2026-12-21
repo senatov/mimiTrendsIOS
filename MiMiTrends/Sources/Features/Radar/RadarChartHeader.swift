@@ -145,17 +145,11 @@ struct RadarChartHeader: View {
                 if let flag = RadarCompanyMetadata.flag(for: RadarCompanyMetadata.listingCountry(for: symbol)) {
                     Text(flag).accessibilityLabel("Listing country")
                 }
-                Text(symbol.isEmpty ? "No symbol selected" : companyName)
+                Text(symbol.isEmpty ? "No symbol selected" : symbol)
                     .font(.system(size: 20, weight: .light))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .layoutPriority(-1)
-                HStack(spacing: 8) {
-                    Text(symbol).font(.system(.body, design: .default).weight(.regular))
-                        .foregroundStyle(ink.blue)
-                    Text(currency).font(.body).foregroundStyle(ink.secondary)
-                }
+                    .foregroundStyle(ink.blue)
+                    .help(companyName)
+                Text(currency).font(.body).foregroundStyle(ink.secondary)
             }
         }
     }
@@ -193,7 +187,7 @@ struct RadarChartHeader: View {
                 .foregroundStyle(ink.purple)
                 .padding(.horizontal, 7).padding(.vertical, 3)
                 .background(.purple.opacity(0.09), in: Capsule())
-            Text(Date(timeIntervalSince1970: Double(epoch)), format: .dateTime.day().month().hour().minute())
+            Text(RadarChartTimestamp.string(Date(timeIntervalSince1970: Double(epoch))))
                 .font(.body.monospacedDigit()).foregroundStyle(ink.secondary)
         }
     }
@@ -214,5 +208,14 @@ struct RadarControlStrip<Content: View>: View {
         HStack(spacing: 10) { content }
             .lineLimit(1)
             .padding(.vertical, 4)
+    }
+}
+
+enum RadarChartTimestamp {
+    static func string(_ date: Date) -> String {
+        date.formatted(.verbatim(
+            "\(day: .twoDigits).\(month: .twoDigits) \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)",
+            locale: Locale(identifier: "en_US_POSIX"), timeZone: .current, calendar: Calendar(identifier: .gregorian)
+        ))
     }
 }

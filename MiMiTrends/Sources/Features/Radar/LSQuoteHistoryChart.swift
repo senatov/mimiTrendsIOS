@@ -7,6 +7,7 @@ struct LSQuoteHistoryChart: View {
     private var ink: RadarTextPalette { RadarTextPalette(dark: scheme == .dark, colors: palette) }
 
     let symbol: String
+    let ticker: String
     let companyName: String
     let refreshID: Int
     @Binding var range: RadarChartRange
@@ -102,11 +103,11 @@ struct LSQuoteHistoryChart: View {
     private var header: some View {
         HStack(spacing: 10) {
             HStack(alignment: .center, spacing: 10) {
-                Text(companyName)
+                Text(ticker)
                     .font(.title3.weight(.regular))
                     .layoutPriority(-1)
-                    .help(companyName)
-                Text("\(symbol) · EUR")
+                    .help("\(companyName) · \(symbol)")
+                Text("EUR")
                     .help("Lang & Schwarz quote history")
                     .font(.system(.body, design: .monospaced))
                     .foregroundStyle(ink.blue)
@@ -292,7 +293,7 @@ struct LSQuoteHistoryChart: View {
     }
 
     private func quoteDate(_ quote: LSQuoteObservation) -> String {
-        quoteDateValue(quote).formatted(.dateTime.day().month().hour().minute().second())
+        RadarChartTimestamp.string(quoteDateValue(quote))
     }
 
     private var quoteTrend30: [RadarQuoteTrendPoint] {
