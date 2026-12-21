@@ -119,9 +119,13 @@ enum RadarSignalSelection {
                 return (preferences.sustainedMoveWindowMinutes...preferences.sustainedMoveWindowMinutes + 1).contains(minutes)
                     && signal.windowChangePercent >= preferences.sustainedMovePercent
             }
-            return minutes == 1 && (signal.signalSource == StatisticalCandleDetector.up
-                ? signal.windowChangePercent >= preferences.risePercent
-                : signal.windowChangePercent <= -preferences.crashPercent)
+            if signal.signalSource == StatisticalCandleDetector.momentum {
+                return minutes == 5 && StatisticalCandleDetector.qualifiesFastRise(
+                    signal.windowChangePercent, settings: preferences)
+            }
+            return minutes == 1 && StatisticalCandleDetector.qualifiesSharp(
+                signal.windowChangePercent, rising: signal.signalSource == StatisticalCandleDetector.up,
+                settings: preferences)
         }
         if source == "smooth rise" {
             return minutes >= preferences.sustainedMoveWindowMinutes &&

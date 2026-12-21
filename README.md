@@ -42,7 +42,7 @@ An insider purchase alone does not confirm a price signal. SEC acceptance and wh
 
 
 
-Radar uses completed prices for statistical candle signals. Volume and turnover are optional context. The candidate universe still has its own liquidity filters. The default sharp move floor is 0.2% in either direction. A sharp body spans at least 65% of its candle range. Its absolute return must rank in the top 2% of 200–1,200 earlier observations. A steady rise uses the configured trend window and historical five-minute volatility.
+Radar uses completed prices for statistical candle signals. Volume and turnover are optional context. The candidate universe still has its own liquidity filters. Sharp candles require at least 0.75% in either direction. Fast Rise looks for a distributed gain of at least 1% over five consecutive minutes. Stricter user thresholds apply to both. A sharp body spans at least 65% of its candle range. Its absolute return must rank in the top 2% of 200–1,200 earlier observations. A steady rise uses the configured trend window and historical five-minute volatility.
 
 REBOUND and PULLBACK use a [directional change](https://doi.org/10.1080/14697688.2019.1669809) from a local closing extreme. Both legs must clear the configured rise/drop thresholds within their respective windows (five minutes by default). The return leg must recover at least half the previous leg. Radar compares its absolute return with earlier returns of the same duration, excluding gaps and the event itself. It requires (1 + number of equally large or larger returns) / (1 + sample size) ≤ 0.02. This historical rank is not a forecast.
 

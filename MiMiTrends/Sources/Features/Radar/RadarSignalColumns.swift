@@ -194,6 +194,7 @@ enum RadarSignalPresentation {
         case "price pullback": "↘ PULLBACK"
         case "sharp candle up": "↑ SHARP CANDLE"
         case "sharp candle down": "↓ SHARP CANDLE"
+        case "fast rise": "↗ FAST RISE"
         case "steady rise": "↗ STEADY RISE"
         case "rapid crash": "↓ RAPID DROP"
         case "rapid rise", "sharp rebound": "↑ SHARP REBOUND"

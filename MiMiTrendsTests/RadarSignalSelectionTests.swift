@@ -365,6 +365,20 @@ final class RadarSignalSelectionTests: XCTestCase {
         XCTAssertTrue(visible().isEmpty)
     }
 
+    func testStoredSharpCandlesRespectBothFloors() {
+        let rows = [0.41, -0.41, 0.75, -0.75].map { change in
+            event(String(change), source: change > 0 ? StatisticalCandleDetector.up : StatisticalCandleDetector.down,
+                  at: 120_000, change: change, dataStatus: StatisticalCandleDetector.priceStatus)
+        }
+        var settings = RadarScanPreferences()
+        func shown() -> [ScanResult] {
+            RadarSignalSelection.displayHistory(rows, since: 0, limit: 10, preferences: settings, nowMillis: 180_000)
+        }
+        XCTAssertEqual(Set(shown().map(\.windowChangePercent)), [-0.75, 0.75])
+        settings.risePercent = 1
+        XCTAssertEqual(shown().map(\.windowChangePercent), [-0.75])
+    }
+
     func event(
         _ symbol: String, source: String, at epoch: Int64,
         change: Double = 1, window: String = "1m", dataStatus: String? = nil,

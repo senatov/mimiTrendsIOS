@@ -317,6 +317,22 @@ final class StatisticalCandleTests: XCTestCase {
         }
     }
 
+    func testFrontlineRiseAndOrdinaryCorrection() throws {
+        let prior = (-400 ..< -100).map { bar($0) }
+        let prices = [47.913, 48.08, 48.22, 48.39, 48.465, 48.55]
+        let rise = prices.enumerated().map { bar($0.offset, open: $0.element, close: $0.element) }
+        let signal = try XCTUnwrap(detect(rise, prior))
+        XCTAssertEqual(signal.signalSource, "Fast rise")
+        XCTAssertEqual(signal.signalWindowLabel, "5m")
+        XCTAssertEqual(signal.windowChangePercent, 1.33, accuracy: 0.01)
+        XCTAssertEqual(RadarSignalSelection.displayHistory([signal], since: 0, limit: 10,
+            nowMillis: signal.signalEpochMillis + 60_000).count, 1)
+        XCTAssertNil(detect(rise + [bar(6, open: 48.59, close: 48.3931, wick: 0)], prior))
+        XCTAssertNil(detect(rise, []))
+        XCTAssertNil(detect(Array(rise.dropLast()) + [bar(6, open: 48.55, close: 48.55)], prior))
+        XCTAssertNil(detect((0...5).map { bar($0, open: $0 < 3 ? 100 : 102, close: $0 < 3 ? 100 : 102) }, prior))
+    }
+
     func testSteadyGrowthMustExceedPriorNoiseAndSpanBothHalves() {
         let quiet = (-400 ..< -100).map { bar($0, close: $0.isMultiple(of: 2) ? 100.01 : 100) }
         let noisy = (-400 ..< -100).map { bar($0, close: $0.isMultiple(of: 2) ? 101 : 100) }

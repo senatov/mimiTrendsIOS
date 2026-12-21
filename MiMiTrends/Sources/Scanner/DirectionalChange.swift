@@ -42,21 +42,27 @@ enum DirectionalChange {
     static func detect(_ current: [MinuteBar], prior: [MinuteBar], now: Int64, observed: Int64,
                        settings: RadarScanPreferences) -> ScanResult? {
         for leg in legs(current, settings: settings) {
-            let history = Array((prior + current).filter {
+            let history = prior + current.prefix {
                 $0.minuteEpochSeconds < leg.pivot.minuteEpochSeconds
-            }.suffix(1200))
-            let returns = zip(history, history.dropFirst(leg.minutes)).compactMap { a, b -> Double? in
-                guard b.minuteEpochSeconds - a.minuteEpochSeconds == Int64(leg.minutes * 60) else { return nil }
-                return abs(b.close / a.close - 1) * 100
             }
-            guard returns.count >= 200 else { continue }
-            let tail = Double(1 + returns.filter { $0 >= abs(leg.change) }.count) / Double(returns.count + 1)
-            guard tail <= 0.02 else { continue }
+            guard let score = rank(history, minutes: leg.minutes, change: leg.change) else { continue }
             return MarketSignalFactory.make(symbol: leg.end.symbol, bars: current, start: leg.pivot, end: leg.end,
                 eventBarCount: leg.minutes + 1, changePercent: leg.change, source: leg.change > 0 ? rebound : pullback,
-                displayPrice: leg.end.close, nowEpochSeconds: now, anomalyScore: 100 * (1 - tail),
+                displayPrice: leg.end.close, nowEpochSeconds: now, anomalyScore: score,
                 dataStatus: StatisticalCandleDetector.priceStatus, observedAtEpochSeconds: observed)
         }
         return nil
+    }
+
+    static func rank(_ earlier: [MinuteBar], minutes: Int, change: Double) -> Double? {
+        let history = earlier.suffix(1_200)
+        let returns = zip(history, history.dropFirst(minutes)).compactMap { a, b -> Double? in
+            guard b.minuteEpochSeconds - a.minuteEpochSeconds == Int64(minutes * 60) else { return nil }
+            return abs(b.close / a.close - 1) * 100
+        }
+        guard returns.count >= 200 else { return nil }
+        let tail = Double(1 + returns.filter { $0 >= abs(change) }.count) / Double(returns.count + 1)
+        guard tail <= 0.02 else { return nil }
+        return 100 * (1 - tail)
     }
 }

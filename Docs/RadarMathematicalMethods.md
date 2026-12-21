@@ -12,7 +12,11 @@ $$
 r=100(C/O-1), \qquad b=|C-O|/(H-L)\ge 0.65.
 $$
 
-Apply the user's rise or drop floor (default 0.2%), minimum closing price and the historical rank below. Test the latest three eligible bars, newest first. The latest close must retain at least half the body in the event direction. Relative volume, when available, is the event volume divided by the middle reported volume in the sorted sample (upper middle for an even count).
+Apply the higher of 0.75% and the user's directional floor, minimum closing price and the historical rank below. Test the latest three eligible bars, newest first. The latest close must retain at least half the body in the event direction. Relative volume, when available, is the event volume divided by the middle reported volume in the sorted sample (upper middle for an even count).
+
+## Fast rise
+
+Test this pattern before reversals when the configured rise window allows five minutes. Six consecutive completed closes must gain at least 1% and meet the user’s rise threshold and minimum final price. At least four steps must advance, the final close must reach the window high, and no step may contribute more than half the net gain. Net gain must cover at least 80% of the sum of absolute steps. Apply the same historical rank as for a five-minute reversal, using only observations before the first close. These thresholds are heuristics. The longer steady-rise test remains independent.
 
 ## Rebound and pullback
 

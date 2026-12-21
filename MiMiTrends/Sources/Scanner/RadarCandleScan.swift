@@ -97,9 +97,18 @@ enum RadarCandleScan {
 enum StatisticalCandleDetector {
     static let up = "Sharp candle up"
     static let down = "Sharp candle down"
+    static let momentum = "Fast rise"
+    static func qualifiesFastRise(_ change: Double, settings: RadarScanPreferences) -> Bool {
+        settings.riseWindowMinutes >= 5 && change >= max(1.0, settings.risePercent)
+    }
+
+    static func qualifiesSharp(_ change: Double, rising: Bool, settings: RadarScanPreferences) -> Bool {
+        rising ? change >= max(0.75, settings.risePercent) : change <= -max(0.75, settings.crashPercent)
+    }
+
     static let trend = "Steady rise"
     static let priceStatus = "YAHOO_PRICE_ACTION"
-    static let sources = Set([up, down, trend]).union(DirectionalChange.sources)
+    static let sources = Set([up, down, trend, momentum]).union(DirectionalChange.sources)
 
     static func scan(symbol: String, bars: [MinuteBar], now: Int64,
                      settings: RadarScanPreferences, yahoo: YahooRadarSource) async throws -> ScanResult? {
@@ -111,7 +120,9 @@ enum StatisticalCandleDetector {
         let current = clean(bars, symbol: symbol, from: start, until: evaluation)
         guard let last = current.last, evaluation - last.minuteEpochSeconds <= 180 else { return nil }
         let sharp = current.suffix(3).contains { qualifiesBody($0, settings) }
-        guard sharp || !DirectionalChange.legs(current, settings: settings).isEmpty || smoothCandidate(current, now: evaluation, settings: settings) != nil else { return nil }
+        guard sharp || fastRise(current, settings) != nil ||
+              !DirectionalChange.legs(current, settings: settings).isEmpty ||
+              smoothCandidate(current, now: evaluation, settings: settings) != nil else { return nil }
         let prior = try await CandleReferenceCache.shared.load(symbol: symbol, before: start, yahoo: yahoo)
         try Task.checkCancellation()
         return detect(current: current, prior: prior, now: evaluation, observed: now, settings: settings)
@@ -130,7 +141,25 @@ enum StatisticalCandleDetector {
         let change = (bar.close / bar.open - 1) * 100
         return bar.close >= settings.minimumPrice &&
             bar.high > bar.low && abs(bar.close - bar.open) >= 0.65 * (bar.high - bar.low) &&
-            (change >= settings.risePercent || change <= -settings.crashPercent)
+            qualifiesSharp(change, rising: change > 0, settings: settings)
+    }
+
+    // Six consecutive closes span five returns. Reject isolated jumps and choppy recoveries.
+    private static func fastRise(_ bars: [MinuteBar], _ settings: RadarScanPreferences) -> MinuteBar? {
+        let window = bars.suffix(6)
+        guard window.count == 6, let first = window.first,
+              let last = window.last, last.close >= settings.minimumPrice,
+              qualifiesFastRise((last.close / first.close - 1) * 100, settings: settings) else { return nil }
+        let gain = last.close - first.close
+        var advances = 0
+        var travel = 0.0
+        for (a, b) in zip(window, window.dropFirst()) {
+            let step = b.close - a.close
+            guard b.minuteEpochSeconds - a.minuteEpochSeconds == 60, step <= gain * 0.5 else { return nil }
+            if step > 0 { advances += 1 }
+            travel += abs(step)
+        }
+        return advances >= 4 && window.allSatisfy({ $0.close <= last.close }) && gain >= 0.8 * travel ? first : nil
     }
 
     private static func smoothCandidate(_ bars: [MinuteBar], now: Int64,
@@ -146,6 +175,14 @@ enum StatisticalCandleDetector {
                        settings: RadarScanPreferences) -> ScanResult? {
         guard let last = current.last, (60...180).contains(now - last.minuteEpochSeconds) else { return nil }
         let status = priceStatus
+        if let start = fastRise(current, settings) {
+            let gain = (last.close / start.close - 1) * 100
+            if let score = DirectionalChange.rank(prior + current.dropLast(6), minutes: 5, change: gain) {
+                return MarketSignalFactory.make(symbol: last.symbol, bars: current, start: start, end: last,
+                    eventBarCount: 6, changePercent: gain, source: momentum, displayPrice: last.close,
+                    nowEpochSeconds: now, anomalyScore: score, dataStatus: status, observedAtEpochSeconds: observed)
+            }
+        }
         if let reversal = DirectionalChange.detect(current, prior: prior, now: now, observed: observed, settings: settings) {
             return reversal
         }
