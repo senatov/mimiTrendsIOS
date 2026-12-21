@@ -6,16 +6,16 @@ enum ControlAppearance {
     #else
     static let buttonFontSize = 13.0
     #endif
-    static let buttonCornerRadius = 6.0
+    static let buttonCornerRadius = 9.0
     static let buttonBorderWidth = 0.5
     static let buttonShadowRadius = 1.0
     static let buttonShadowY = 1.5
     static let buttonBorderColor = "000000"
-    static let buttonShadowColor = ""
+    static let buttonShadowColor = "919191"
     static let buttonFontFamily = "System"
-    static let buttonTextColor = ""
-    static let buttonIconColor = "941100"
-    static let buttonBackgroundColor = "FFFFFF"
+    static let buttonTextColor = "012CE5"
+    static let buttonIconColor = "011993"
+    static let buttonBackgroundColor = "EBEBEB"
 
     static func contrastingTextColor(for backgroundHex: String) -> Color? {
         let digits = backgroundHex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))

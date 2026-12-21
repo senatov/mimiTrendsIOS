@@ -223,7 +223,13 @@ struct LSQuoteHistoryChart: View {
             AxisMarks(values: .automatic(desiredCount: 6)) { value in
                 AxisGridLine().foregroundStyle(.secondary.opacity(0.16))
                 AxisTick()
-                AxisValueLabel(format: .dateTime.hour().minute())
+                AxisValueLabel {
+                    if let date = value.as(Date.self) {
+                        Text(date, format: .dateTime.hour().minute())
+                            .font(RadarChartTimestamp.labelFont)
+                            .foregroundStyle(ink.secondary)
+                    }
+                }
             }
         }
         .chartYAxis {

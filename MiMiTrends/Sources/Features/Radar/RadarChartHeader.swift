@@ -190,6 +190,14 @@ struct RadarControlStrip<Content: View>: View {
 }
 
 enum RadarChartTimestamp {
+    static var labelFont: Font {
+        #if os(macOS)
+        .title3.monospacedDigit()
+        #else
+        .body.monospacedDigit()
+        #endif
+    }
+
     static func string(_ date: Date) -> String {
         date.formatted(.verbatim(
             "\(day: .twoDigits).\(month: .twoDigits) \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)",

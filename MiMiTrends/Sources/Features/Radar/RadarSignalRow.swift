@@ -5,7 +5,7 @@ struct RadarSignalRow: View {
     @Environment(RadarTableTypographyStore.self) private var tableTypography
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
-    @AppStorage("controls.button.iconColor.v1") private var actionIconColor = ""
+    @AppStorage("controls.button.iconColor.v1") private var actionIconColor = ControlAppearance.buttonIconColor
     @State private var menuCommand: RadarMenuCommand?
     let signal: ScanResult
     let companyName: String

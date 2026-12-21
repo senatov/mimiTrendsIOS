@@ -93,7 +93,7 @@ struct RadarChartCursorBubble: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
                 Text(bar.chartDate.formatted(.dateTime.day(.twoDigits).month(.twoDigits).year().hour().minute()))
-                    .fontWeight(.regular)
+                    .font(RadarChartTimestamp.labelFont)
                 Spacer(minLength: 4)
                 Text(isPinned ? "PINNED" : "LIVE")
                     .foregroundStyle(.secondary)

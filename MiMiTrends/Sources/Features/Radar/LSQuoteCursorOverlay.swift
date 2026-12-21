@@ -64,8 +64,8 @@ struct LSQuoteCursorOverlay: View {
             }
             if let x = proxy.position(forX: Date(timeIntervalSince1970: Double(quote.observedAtMillis) / 1_000)) {
                 cursorTag(Date(timeIntervalSince1970: Double(quote.observedAtMillis) / 1_000)
-                    .formatted(.dateTime.day(.twoDigits).month(.twoDigits).hour().minute().second()))
-                    .position(x: min(max(plot.minX + x, 68), geometry.size.width - 68), y: geometry.size.height - 13)
+                    .formatted(.dateTime.day(.twoDigits).month(.twoDigits).hour().minute().second()), font: RadarChartTimestamp.labelFont)
+                    .position(x: min(max(plot.minX + x, 94), geometry.size.width - 94), y: geometry.size.height - 17)
             }
         }
     }
@@ -81,9 +81,9 @@ struct LSQuoteCursorOverlay: View {
         }
     }
 
-    private func cursorTag(_ value: String) -> some View {
+    private func cursorTag(_ value: String, font: Font = .caption2.monospacedDigit()) -> some View {
         Text(value)
-            .font(.caption2.monospacedDigit())
+            .font(font)
             .foregroundStyle(TrendsColors.ink)
             .padding(.horizontal, 6)
             .padding(.vertical, 3)

@@ -261,8 +261,10 @@ struct RadarChartPlot: View {
             AxisTick()
             AxisValueLabel {
                 if let position = value.as(Double.self), let bar = timeline.bar(at: position) {
-                    Text(Date(timeIntervalSince1970: Double(bar.minuteEpochSeconds)),
-                         format: data.range.usesDailyBars ? .dateTime.day().month() : .dateTime.day().month().hour().minute())
+                    let date = Date(timeIntervalSince1970: Double(bar.minuteEpochSeconds))
+                    Text(data.range.usesDailyBars ? date.formatted(.dateTime.day().month()) : RadarChartTimestamp.string(date))
+                        .font(RadarChartTimestamp.labelFont)
+                        .foregroundStyle(ink.secondary)
                 }
             }
         }
