@@ -239,7 +239,7 @@ struct RadarSignalRow: View {
         if signal.isSavedWatch == true {
             Text(eventDate.formatted(.dateTime.day().month(.twoDigits).hour().minute()))
                 .font(.caption.monospacedDigit())
-                .lineLimit(1).minimumScaleFactor(0.65)
+                .lineLimit(1).minimumScaleFactor(0.9)
                 .help("Saved observation from \(eventDate.formatted()). No current confirmation.")
         } else {
             liveAge
@@ -254,7 +254,7 @@ struct RadarSignalRow: View {
                 .accessibilityValue("\(seconds / 60) minutes, \(seconds % 60) seconds")
                 .help(eventTimes.joined(separator: " · "))
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .minimumScaleFactor(0.9)
                 .font(tableTypography.signalFont.monospacedDigit())
                 .foregroundStyle(tableColor(.signalMutedText))
         }

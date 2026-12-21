@@ -114,11 +114,11 @@ struct RadarSignalList: View {
             }
             Divider()
             Text("WATCH rows are unconfirmed. SAVED shows an earlier observation. Y delayed indicates delayed candles.")
-                .font(.caption)
+                .font(.footnote)
                 .foregroundStyle(tableColor(.signalMutedText))
                 .lineLimit(1)
             if let errorMessage {
-                Text(errorMessage).font(.footnote).foregroundStyle(.red)
+                Text(errorMessage).font(.footnote).foregroundStyle(tableColor(.fall))
             }
             if isHistoryLoading && signals.isEmpty {
                 RadarWarmupOverlay()
@@ -234,7 +234,7 @@ struct RadarSignalList: View {
 
     private var radarTitle: some View {
         Label("MARKET RADAR", systemImage: "dot.radiowaves.left.and.right")
-            .font(.system(.subheadline, design: .monospaced).weight(.bold))
+            .font(.system(.body, design: .default).weight(.regular))
             .tracking(0.7)
             .foregroundStyle(.primary)
     }
@@ -243,16 +243,16 @@ struct RadarSignalList: View {
         HStack(spacing: 10) {
             radarTitle
             Text("\(signals.count - watchCount - disclosureCount) SIGNALS · \(watchCount) WATCH")
-                .font(.system(.caption, design: .monospaced).weight(.medium))
+                .font(.system(.footnote, design: .default).weight(.regular))
                 .foregroundStyle(tableColor(.signalMutedText))
             if disclosureCount > 0 {
-                Text("· SEC \(disclosureCount)").font(.caption.monospaced())
+                Text("· SEC \(disclosureCount)").font(.footnote.monospacedDigit())
             }
             Text("· DE \(germanCount)")
-                .font(.system(.caption, design: .monospaced).weight(.medium))
+                .font(.system(.footnote, design: .default).weight(.regular))
                 .foregroundStyle(tableColor(.signalMutedText))
             Text(displayCurrency)
-                .font(.system(.caption2, design: .monospaced).weight(.bold))
+                .font(.system(.footnote, design: .default).weight(.regular))
                 .padding(.horizontal, 7)
                 .padding(.vertical, 4)
                 .background(tableColor(.signalHeaderFill), in: RoundedRectangle(cornerRadius: 5))

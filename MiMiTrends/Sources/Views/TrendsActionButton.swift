@@ -76,7 +76,7 @@ private struct TrendsActionButtonBody: View {
         if glass {
             configuration.label
                 .font(buttonFont)
-                .foregroundStyle(RadarColorHex.color(textColor) ?? Color.primary)
+                .foregroundStyle(glassText)
                 .padding(.horizontal, 7)
                 .padding(.vertical, 4)
                 .glassEffect(.regular.tint(tint.opacity(0.08)).interactive(), in: Capsule())
@@ -86,6 +86,11 @@ private struct TrendsActionButtonBody: View {
         } else {
             legacyBody
         }
+    }
+
+    private var glassText: Color {
+        guard let color = RadarColorHex.color(textColor) else { return .primary }
+        return colorScheme == .light ? color.mix(with: .black, by: 0.28) : color.mix(with: .white, by: 0.55)
     }
 
     private var legacyBody: some View {

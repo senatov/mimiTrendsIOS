@@ -46,20 +46,20 @@ enum RadarTableColorRole: String, CaseIterable, Identifiable {
         case .signalBodyText, .sourceBodyText: "17365F"
         case .signalMutedText, .sourceMutedText: "31506B"
         case .signalRowFill, .sourceRowFill: "FFFFFF"
-        case .signalActionAccent, .sourceActionAccent: "1379B5"
+        case .signalActionAccent, .sourceActionAccent: "124C78"
         case .headerFill: "EAF4FC"
         case .headerText: "233A55"
         case .grid: "C5D9ED"
         case .bodyText: "17365F"
         case .mutedText: "31506B"
-        case .rise: "16874A"
-        case .fall: "C4343B"
+        case .rise: "075C35"
+        case .fall: "941E30"
         case .selectedRow: "E8F2FF"
         case .criticalRow: "FFF1D4"
-        case .sourceActive: "22B14C"
-        case .sourceAttention: "C67A1F"
-        case .sourceInactive: "808080"
-        case .actionAccent: "1379B5"
+        case .sourceActive: "075C35"
+        case .sourceAttention: "794005"
+        case .sourceInactive: "495460"
+        case .actionAccent: "124C78"
         }
     }
 
@@ -99,7 +99,7 @@ enum RadarTableColorRole: String, CaseIterable, Identifiable {
             #endif
         case .signalHeaderFill: Color.primary.opacity(0.055)
         case .signalHeaderText, .signalBodyText: .primary
-        case .signalMutedText: .secondary
+        case .signalMutedText: dark ? Color(white: 0.81) : Color(white: 0.29)
         case .signalGrid: Color.primary.opacity(0.11)
         case .selectedRow: Color.accentColor.opacity(0.08)
         default: RadarColorHex.color(dark ? defaultHexDark : defaultHexLight)!
@@ -205,4 +205,14 @@ enum RadarColorHex {
         return String(format: "%02X%02X%02X", Int((red * 255).rounded()),
                       Int((green * 255).rounded()), Int((blue * 255).rounded()))
     }
+}
+
+struct RadarTextPalette {
+    let dark: Bool
+    var secondary: Color { RadarTableColorRole.signalMutedText.defaultColor(dark: dark) }
+    var blue: Color { RadarTableColorRole.signalActionAccent.defaultColor(dark: dark) }
+    var rise: Color { RadarTableColorRole.rise.defaultColor(dark: dark) }
+    var fall: Color { RadarTableColorRole.fall.defaultColor(dark: dark) }
+    var orange: Color { RadarTableColorRole.sourceAttention.defaultColor(dark: dark) }
+    var purple: Color { dark ? Color(red: 0.86, green: 0.74, blue: 1) : Color(red: 0.31, green: 0.13, blue: 0.45) }
 }

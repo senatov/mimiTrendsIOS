@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct RadarChartHeader: View {
+    @Environment(\.colorScheme) private var scheme
+    private var ink: RadarTextPalette { RadarTextPalette(dark: scheme == .dark) }
+
     let symbol: String
     let companyName: String
     let metadata: RadarCompanyMetadata?
@@ -39,20 +42,20 @@ struct RadarChartHeader: View {
                 let time = Date(timeIntervalSince1970: TimeInterval(event.minuteEpochSeconds))
                     .formatted(date: .abbreviated, time: .shortened)
                 Text("Event candle \(time) \(direction) · O \(event.open.formatted(.number.precision(.fractionLength(2)))) · H \(event.high.formatted(.number.precision(.fractionLength(2)))) · L \(event.low.formatted(.number.precision(.fractionLength(2)))) · C \(event.close.formatted(.number.precision(.fractionLength(2)))) · Volume \(volume)")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(ink.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel("Event candle \(time), \(direction == "↑" ? "up" : direction == "↓" ? "down" : "flat"). Open \(event.open), high \(event.high), low \(event.low), close \(event.close), volume \(volume)")
                 if let turnover = signal?.recentTurnover {
                     Text("30-minute turnover \(turnover.formatted(.currency(code: signal?.priceCurrency ?? "USD")))")
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .font(.footnote.monospacedDigit())
+                        .foregroundStyle(ink.secondary)
                 }
             }
             if hasTrades && outsideTradeCount > 0 && range != .trades {
                 HStack(spacing: 10) {
                     Text("\(outsideTradeCount) imported \(outsideTradeCount == 1 ? "trade" : "trades") outside \(range.title)")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(ink.secondary)
                     TrendsActionButton(title: "Show trade history", systemImage: "clock.arrow.circlepath", tint: .purple) {
                         range = .trades
                         showingTrades = true
@@ -101,9 +104,9 @@ struct RadarChartHeader: View {
                 HStack(spacing: 4) {
                     Text(range.title).monospacedDigit()
                     Image(systemName: "chevron.down")
-                        .font(.caption2.weight(.semibold))
+                        .font(.footnote.weight(.regular))
                 }
-                .font(.caption)
+                .font(.footnote)
                 .foregroundStyle(.primary)
                 .padding(.horizontal, 7)
                 .padding(.vertical, 4)
@@ -144,9 +147,9 @@ struct RadarChartHeader: View {
                     .truncationMode(.tail)
                     .layoutPriority(-1)
                 HStack(spacing: 8) {
-                    Text(symbol).font(.system(.caption, design: .monospaced).weight(.medium))
-                        .foregroundStyle(.indigo)
-                    if !compact { Text(currency).font(.caption).foregroundStyle(.secondary) }
+                    Text(symbol).font(.system(.footnote, design: .default).weight(.regular))
+                        .foregroundStyle(ink.blue)
+                    if !compact { Text(currency).font(.footnote).foregroundStyle(ink.secondary) }
                 }
             }
         }
@@ -158,18 +161,18 @@ struct RadarChartHeader: View {
             let price = RadarSignalPrice.display(signal, rates: rates, currency: currency)
             HStack(alignment: .center, spacing: 8) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(price.text).font(.headline.monospacedDigit())
+                    Text(price.text).font(.body.monospacedDigit())
                         .foregroundStyle(.primary).help(price.explanation)
                     Text(signal.windowChangePercent.formatted(.number.sign(strategy: .always()).precision(.fractionLength(2))) + "%")
                         .font(.callout.monospacedDigit())
-                        .foregroundStyle(signal.windowChangePercent < 0 ? .red : .green)
+                        .foregroundStyle(signal.windowChangePercent < 0 ? ink.fall : ink.rise)
                 }
                 if compact {
                     compactStatus(signal.currentPrice == nil ? "Event" : "Latest",
                                   epoch: (signal.currentPriceAtMillis ?? signal.signalEpochMillis) / 1_000)
                 } else {
                     Text(RadarSignalPresentation.title(for: signal.signalSource))
-                        .font(.caption).foregroundStyle(.indigo)
+                        .font(.footnote).foregroundStyle(ink.blue)
                     status(signal.currentPrice == nil ? "Event price" : "Latest \(signal.currentPriceSource ?? "price")",
                            epoch: (signal.currentPriceAtMillis ?? signal.signalEpochMillis) / 1_000)
                 }
@@ -177,7 +180,7 @@ struct RadarChartHeader: View {
         } else if let lastBar {
             HStack(alignment: .center, spacing: 8) {
                 Text(lastBar.close, format: .currency(code: currency).precision(.fractionLength(2)))
-                    .font(.headline.monospacedDigit())
+                    .font(.body.monospacedDigit())
                     .foregroundStyle(.primary)
                 if compact {
                     compactStatus("Saved close", epoch: lastBar.minuteEpochSeconds)
@@ -190,19 +193,19 @@ struct RadarChartHeader: View {
 
     private func status(_ title: String, epoch: Int64) -> some View {
         HStack(spacing: 8) {
-            Text(title).font(.caption.weight(.regular))
-                .foregroundStyle(.purple)
+            Text(title).font(.footnote.weight(.regular))
+                .foregroundStyle(ink.purple)
                 .padding(.horizontal, 7).padding(.vertical, 3)
                 .background(.purple.opacity(0.09), in: Capsule())
             Text(Date(timeIntervalSince1970: Double(epoch)), format: .dateTime.day().month().hour().minute())
-                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                .font(.footnote.monospacedDigit()).foregroundStyle(ink.secondary)
         }
     }
 
     private func compactStatus(_ title: String, epoch: Int64) -> some View {
         Text(title)
-            .font(.caption2)
-            .foregroundStyle(.purple)
+            .font(.footnote)
+            .foregroundStyle(ink.purple)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
             .background(.purple.opacity(0.09), in: Capsule())

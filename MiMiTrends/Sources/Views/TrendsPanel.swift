@@ -28,12 +28,15 @@ struct TrendsPanel: ViewModifier {
     func body(content: Content) -> some View {
         content
             .padding(11)
-            .background(TrendsColors.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(TrendsColors.surface)
+                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.20 : 0.075), radius: 6, y: 2)
+            }
             .overlay {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .strokeBorder(.primary.opacity(contrast == .increased ? 0.32 : 0.18), lineWidth: 1)
             }
-            .shadow(color: .black.opacity(colorScheme == .dark ? 0.20 : 0.075), radius: 6, y: 2)
     }
 }
 

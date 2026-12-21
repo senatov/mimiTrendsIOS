@@ -93,13 +93,13 @@ struct RadarChartCursorBubble: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
                 Text(bar.chartDate.formatted(.dateTime.day(.twoDigits).month(.twoDigits).year().hour().minute()))
-                    .fontWeight(.semibold)
+                    .fontWeight(.regular)
                 Spacer(minLength: 4)
                 Text(isPinned ? "PINNED" : "LIVE")
                     .foregroundStyle(.secondary)
             }
             Text(formattedPrice(price))
-                .font(.headline.monospacedDigit())
+                .font(.body.monospacedDigit())
             Text("\(change > 0 ? "UP" : change < 0 ? "DOWN" : "FLAT") \(change > 0 ? "+" : "")\(change.formatted(.number.precision(.fractionLength(2))))% · Range \(range.formatted(.number.precision(.fractionLength(2))))%")
             Text("O \(formattedPrice(bar.open))  H \(formattedPrice(bar.high))  L \(formattedPrice(bar.low))  C \(formattedPrice(bar.close))")
             Text("Volume \(bar.volume >= 1_000 ? (bar.volume / 1_000).formatted(.number.precision(.fractionLength(1))) + "k" : bar.volume.formatted(.number.precision(.fractionLength(0))))")
@@ -115,8 +115,6 @@ struct RadarChartCursorBubble: View {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .strokeBorder(.white.opacity(0.38), lineWidth: 0.75)
         }
-        .shadow(color: .black.opacity(0.14), radius: 18, y: 9)
-        .shadow(color: .black.opacity(0.07), radius: 4, y: 2)
         .allowsHitTesting(false)
         .accessibilityElement(children: .combine)
     }

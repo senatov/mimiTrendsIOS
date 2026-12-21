@@ -2,6 +2,9 @@ import Charts
 import SwiftUI
 
 struct RadarChartPlot: View {
+    @Environment(\.colorScheme) private var scheme
+    private var ink: RadarTextPalette { RadarTextPalette(dark: scheme == .dark) }
+
     let data: RadarChartData
     let symbol: String
     let displayCurrency: String
@@ -138,7 +141,8 @@ struct RadarChartPlot: View {
                     AxisValueLabel {
                         if let price = value.as(Double.self) {
                             Text(price.formatted(.currency(code: displayCurrency).precision(.fractionLength(2))))
-                                .font(.caption2.monospacedDigit())
+                                .font(.footnote.monospacedDigit())
+                                .foregroundStyle(ink.secondary)
                         }
                     }
                 }
@@ -179,11 +183,11 @@ struct RadarChartPlot: View {
 
             HStack(spacing: 14) {
                 Label("EMA 9", systemImage: "line.diagonal")
-                    .foregroundStyle(.blue)
+                    .foregroundStyle(ink.blue)
                 Label("EMA 21", systemImage: "line.diagonal")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(ink.orange)
                 Label("Trend 30", systemImage: "line.diagonal")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(ink.secondary)
             }
             .font(.caption)
 

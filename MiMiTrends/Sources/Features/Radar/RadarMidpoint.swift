@@ -122,7 +122,7 @@ struct RadarPriceCell: View {
                 VStack(alignment: .trailing, spacing: 1) {
                     Text(price, format: .currency(code: currency))
                     Text("\(midpoint.source) · \(Int(context.date.timeIntervalSince(midpoint.time)))s")
-                        .font(.caption2).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(.primary.opacity(0.78))
                 }
                 .help("Bid/ask midpoint at \(midpoint.time.formatted(date: .omitted, time: .standard)). Event age and movement refer to the original event.")
                 .accessibilityLabel("\(midpoint.source) midpoint \(price.formatted(.currency(code: currency)))")

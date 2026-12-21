@@ -2,6 +2,9 @@ import Charts
 import SwiftUI
 
 struct LSQuoteHistoryChart: View {
+    @Environment(\.colorScheme) private var scheme
+    private var ink: RadarTextPalette { RadarTextPalette(dark: scheme == .dark) }
+
     let symbol: String
     let companyName: String
     let refreshID: Int
@@ -77,17 +80,17 @@ struct LSQuoteHistoryChart: View {
                 quoteChart
                 HStack(spacing: 12) {
                     Label("Bid", systemImage: "line.diagonal")
-                        .foregroundStyle(.teal)
+                        .foregroundStyle(ink.rise)
                     Label("Ask", systemImage: "line.diagonal")
-                        .foregroundStyle(.orange)
-                    Label("EMA 9", systemImage: "line.diagonal").foregroundStyle(.blue)
-                    Label("EMA 21", systemImage: "line.diagonal").foregroundStyle(.purple)
-                    Label("Trend 30", systemImage: "line.diagonal").foregroundStyle(.secondary)
+                        .foregroundStyle(ink.orange)
+                    Label("EMA 9", systemImage: "line.diagonal").foregroundStyle(ink.blue)
+                    Label("EMA 21", systemImage: "line.diagonal").foregroundStyle(ink.purple)
+                    Label("Trend 30", systemImage: "line.diagonal").foregroundStyle(ink.secondary)
                     Spacer(minLength: 2)
                     Text("Volume unavailable")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(ink.secondary)
                 }
-                .font(.caption)
+                .font(.footnote)
             }
         }
         .padding(14)
@@ -101,28 +104,28 @@ struct LSQuoteHistoryChart: View {
     private var header: some View {
         HStack(alignment: .center, spacing: 10) {
             Text(companyName)
-                .font(.headline)
+                .font(.body)
                 .help(companyName)
             Text("\(symbol) · EUR")
                 .help("Lang & Schwarz quote history")
-                .font(.system(.caption, design: .monospaced))
-                .foregroundStyle(.indigo)
+                .font(.system(.footnote, design: .monospaced))
+                .foregroundStyle(ink.blue)
             if let signal {
                 Text("\(signal.signalSource) · \(signal.signalWindowLabel)")
                     .help("Quote movement; volume unavailable")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(ink.secondary)
             }
             if let quote = displayedQuote {
                 Text((selectedPrice ?? quote.midpoint), format: .currency(code: "EUR").precision(.fractionLength(2)))
-                    .font(.headline.monospacedDigit())
+                    .font(.body.monospacedDigit())
                     .contentTransition(.numericText())
                 Text("BID \(quote.bid.formatted(.currency(code: "EUR").precision(.fractionLength(2))))  ASK \(quote.ask.formatted(.currency(code: "EUR").precision(.fractionLength(2))))")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(ink.secondary)
                 Text(quoteDate(quote))
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.purple)
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(ink.purple)
             }
         }
         .lineLimit(1)
@@ -131,9 +134,9 @@ struct LSQuoteHistoryChart: View {
     private var chartControls: some View {
         HStack(spacing: 8) {
                 Text("VIEW")
-                    .font(.system(.caption2, design: .monospaced).weight(.semibold))
+                    .font(.system(.footnote, design: .monospaced).weight(.regular))
                     .tracking(0.8)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(ink.secondary)
                 TrendsActionButton(title: "Signal focus", systemImage: "scope",
                                    tint: showingSignalFocus && focusAvailable ? .purple : .blue) {
                     showingSignalFocus = true
@@ -144,9 +147,9 @@ struct LSQuoteHistoryChart: View {
                     showingSignalFocus = false
                 }
                 Text("RANGE")
-                    .font(.system(.caption2, design: .monospaced).weight(.semibold))
+                    .font(.system(.footnote, design: .monospaced).weight(.regular))
                     .tracking(0.8)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(ink.secondary)
                 Picker("Chart period", selection: rangeBinding) {
                     ForEach(availableRanges) { option in Text(option.title).tag(option) }
                 }
@@ -212,7 +215,7 @@ struct LSQuoteHistoryChart: View {
                     .lineStyle(StrokeStyle(lineWidth: 1.2, dash: [2, 3]))
                     .annotation(position: .trailing, alignment: .center, spacing: 4) {
                         Text("Current / exit · \(lastQuote.midpoint.formatted(.currency(code: "EUR").precision(.fractionLength(2))))")
-                            .font(.caption2.monospacedDigit().weight(.semibold))
+                            .font(.footnote.monospacedDigit().weight(.regular))
                             .padding(.horizontal, 5).padding(.vertical, 3)
                             .background(.teal.opacity(0.12), in: RoundedRectangle(cornerRadius: 4))
                     }
@@ -233,7 +236,7 @@ struct LSQuoteHistoryChart: View {
                 AxisValueLabel {
                     if let price = value.as(Double.self) {
                         Text(price.formatted(.currency(code: "EUR").precision(.fractionLength(2))))
-                            .font(.caption2.monospacedDigit())
+                            .font(.footnote.monospacedDigit())
                     }
                 }
             }
