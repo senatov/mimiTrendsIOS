@@ -66,10 +66,6 @@ struct ContentView: View {
                 HeaderBuildBadge()
             }
             .visibilityPriority(.low)
-            ToolbarItem(placement: .automatic) {
-                HeaderResourceBadges()
-            }
-            .visibilityPriority(.low)
         }
         #endif
     }

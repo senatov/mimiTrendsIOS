@@ -60,7 +60,7 @@ struct LSQuoteHistoryChart: View {
         Binding(get: { effectiveRange }, set: { range = $0 })
     }
 
-    var body: some View {
+    private var content: some View {
         VStack(alignment: .leading, spacing: 6) {
             RadarControlStrip {
                 header.fixedSize().radarArrival(symbol)
@@ -96,6 +96,23 @@ struct LSQuoteHistoryChart: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    var body: some View {
+        Group {
+            #if os(macOS)
+            GeometryReader { geometry in
+                ScrollView {
+                    VStack(spacing: 8) {
+                        content.frame(minHeight: max(0, geometry.size.height - RadarResourceFooter.reservedHeight), alignment: .top)
+                        RadarResourceFooter()
+                    }
+                }
+            }
+            #else
+            content
+            #endif
+        }
         .trendsPanel()
         .task(id: "\(symbol)|\(refreshID)|\(range.rawValue)") { await loadHistory() }
         .onChange(of: symbol) { _, _ in clearCursor() }

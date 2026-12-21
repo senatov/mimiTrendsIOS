@@ -65,8 +65,18 @@ struct RadarChartPreview: View {
     var body: some View {
         GeometryReader { geometry in
             ScrollView {
+                #if os(macOS)
+                VStack(spacing: 8) {
+                    let chartHeight = max(0, geometry.size.height - RadarResourceFooter.reservedHeight)
+                    chartContent(availableHeight: chartHeight)
+                        .frame(minHeight: chartHeight, alignment: .top)
+                    RadarResourceFooter()
+                }
+                .frame(width: max(0, geometry.size.width))
+                #else
                 chartContent(availableHeight: geometry.size.height)
                     .frame(width: max(0, geometry.size.width), alignment: .leading)
+                #endif
             }
         }
         .trendsPanel()

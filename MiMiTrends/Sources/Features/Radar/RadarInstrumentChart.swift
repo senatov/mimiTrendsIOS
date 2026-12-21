@@ -26,6 +26,10 @@ struct RadarInstrumentChart: View {
     @AppStorage(ScalableCLI.enabledKey) private var scalableEnabled = false
     #endif
 
+    #if os(macOS)
+    @State private var resources = RadarResourceHistory()
+    #endif
+
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             #if os(macOS) && (DEBUG || DEVELOPER_ID_DMG)
@@ -35,6 +39,9 @@ struct RadarInstrumentChart: View {
             #endif
             RadarInsiderPurchaseBadge(filings: insiderPurchases)
             chart
+                #if os(macOS)
+                .environment(resources)
+                #endif
         }
     }
 

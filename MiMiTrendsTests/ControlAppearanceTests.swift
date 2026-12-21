@@ -49,3 +49,28 @@ final class ControlAppearanceTests: XCTestCase {
         XCTAssertNil(ControlAppearance.contrastingTextColor(for: "invalid"))
     }
 }
+
+#if os(macOS)
+extension ControlAppearanceTests {
+    @MainActor
+    func testResourceCardsBoundHistoryAndFitNarrowPanels() {
+        let history = RadarResourceHistory()
+        for index in 1...60 {
+            history.record(ProcessResourceSample(footprintBytes: UInt64(80 + index % 20) * 1_048_576,
+                                                 compressedBytes: 3 * 1_048_576, threadCount: 9 + index % 7),
+                           sampleThreads: index.isMultiple(of: 2), delayed: index == 52)
+        }
+        XCTAssertEqual(history.memory.count, 24)
+        XCTAssertEqual(history.threads.count, 24)
+        XCTAssertEqual(history.footprint, "80 MB")
+        XCTAssertEqual(history.compressed, "3 MB")
+        XCTAssertEqual(history.threads.filter(\.wasDelayed).count, 1)
+        for (width, height) in [(980.0, 54.0), (360.0, 48.0)] {
+            let cards = RadarResourceFooter().environment(history).frame(width: width)
+            let size = NSHostingView(rootView: cards).fittingSize
+            XCTAssertEqual(size.width, width)
+            XCTAssertEqual(size.height, height)
+        }
+    }
+}
+#endif

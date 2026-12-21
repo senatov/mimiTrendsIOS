@@ -10,7 +10,7 @@ This repository is the starting point for a native MiMiTrends application. iPadO
 
 The repository, Xcode project, run scheme, and native app are named `mimiTrends-iOS`. The Kotlin/JavaFX desktop app is named MiMiTrends. The native app retains its existing bundle identifier so development installations and local data keep the same app identity.
 
-The window title shows the app version, local build date, and compiling Mac's Computer Name. Xcode records the latter two in the app bundle during every build; the date and workstation are visible to anyone who receives that build. The Mac toolbar keeps a compact app/version badge and separate live Memory and Threads badges with bounded history graphs; sampling pauses when the scene is inactive. Hover over the app badge for the complete build title and over Memory for its compressed-memory detail.
+The window title shows the app version, local build date, and compiling Mac's Computer Name. Xcode records the latter two in the app bundle during every build; the date and workstation are visible to anyone who receives that build. The Mac toolbar keeps a compact app/version badge. Radar places Memory at the lower left and Threads at the lower right below the chart. Each card retains 24 samples and opens resource details when clicked. Sampling pauses outside the active Radar workspace. Hover over the app badge for the complete build title and over Memory for its compressed-memory detail.
 
 Restore button defaults in Settings to use blue text and icons, a light gray background, gray shadows and a 9-point corner radius.
 
