@@ -88,8 +88,9 @@ struct WorkspaceGlassPicker: View {
             }
             .padding(3)
             .glassEffect(.regular, in: Capsule())
+            .glassBackdropShadow()
         }
-        .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: selection)
+        .animation(reduceMotion ? nil : .spring(duration: 0.32, bounce: 0.16), value: selection)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Workspace")
     }
@@ -101,15 +102,16 @@ struct WorkspaceGlassPicker: View {
         } label: {
             Label(title, systemImage: icon)
                 .labelStyle(.titleAndIcon)
-                .font(.subheadline.weight(selected ? .semibold : .medium))
-                .foregroundStyle(selected ? Color.primary : Color.secondary)
+                .font(.body.weight(.regular))
+                .imageScale(.medium)
+                .foregroundStyle(Color.primary.opacity(selected ? 1 : 0.78))
                 .lineLimit(1)
-                .padding(.horizontal, 12)
+                .padding(.horizontal, 16)
                 .padding(.vertical, 5)
                 #if os(iOS)
-                .frame(minHeight: 44)
+                .frame(minWidth: GlassControlSize.segmentWidth, minHeight: GlassControlSize.height)
                 #else
-                .frame(minHeight: 26)
+                .frame(minWidth: GlassControlSize.segmentWidth, minHeight: GlassControlSize.height - 6)
                 #endif
                 .contentShape(Capsule())
                 .background {
@@ -117,6 +119,7 @@ struct WorkspaceGlassPicker: View {
                         Color.clear
                             .glassEffect(.regular.tint(Color.accentColor.opacity(0.24)), in: Capsule())
                             .glassEffectID("selection", in: glass)
+                            .glassBackdropShadow()
                     }
                 }
         }

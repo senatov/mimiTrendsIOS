@@ -44,10 +44,10 @@ struct RadarInstrumentChart: View {
         } else {
             VStack(spacing: 4) {
                 HStack(spacing: 8) {
-                    TrendsActionButton(title: "Candles", systemImage: "chart.bar.xaxis",
+                    TrendsActionButton(title: "Candles", systemImage: "chart.bar.xaxis", glass: true,
                                        tint: showingQuotes ? .blue : .purple) { showingQuotes = false }
                         .disabled(!yahooEnabled)
-                    TrendsActionButton(title: "L&S quotes", systemImage: "waveform.path",
+                    TrendsActionButton(title: "L&S quotes", systemImage: "waveform.path", glass: true,
                                        tint: showingQuotes ? .purple : .blue) { showingQuotes = true }
                     if let resolvedSymbol {
                         Text("\(symbol) L&S instrument · \(resolvedSymbol) candles")
@@ -96,5 +96,31 @@ struct RadarInstrumentChart: View {
             signal: signal, currencyRates: currencyRates, displayCurrency: displayCurrency,
             refreshID: refreshID, providersReady: providersReady, yahooEnabled: yahooEnabled,
             providerRevision: providerRevision)
+    }
+}
+
+/// Animate presentation only. Keep the chart identity, data tasks and hit targets intact.
+private struct RadarArrival: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var settled = false
+    let symbol: String
+
+    func body(content: Content) -> some View {
+        content
+            .offset(y: reduceMotion || settled ? 0 : 5)
+            .opacity(reduceMotion || settled ? 1 : 0.75)
+            .task(id: symbol) {
+                guard !reduceMotion else { settled = true; return }
+                settled = false
+                await Task.yield()
+                guard !Task.isCancelled else { return }
+                withAnimation(.spring(duration: 0.32, bounce: 0.14)) { settled = true }
+            }
+    }
+}
+
+extension View {
+    func radarArrival(_ symbol: String) -> some View {
+        modifier(RadarArrival(symbol: symbol))
     }
 }

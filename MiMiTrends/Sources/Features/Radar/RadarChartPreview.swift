@@ -119,8 +119,7 @@ struct RadarChartPreview: View {
                 currency: displayCurrency, hasTrades: !chartTrades.isEmpty,
                 outsideTradeCount: outsideTradeCount,
                 focusAvailable: focusAvailable,
-                showingTrades: $showingTrades, showingSignalFocus: $showingSignalFocus, range: rangeSelection,
-                onImport: { Task { await loadImportedTrades() } }
+                showingTrades: $showingTrades, showingSignalFocus: $showingSignalFocus, range: rangeSelection
             )
             if chartTrades.count < importedTrades.count {
                 Text("Some imported trades could not be converted to \(displayCurrency).")
@@ -159,6 +158,7 @@ struct RadarChartPreview: View {
                     volumeHeight: 60
                 )
                 .id(displayCurrency)
+                .radarArrival(symbol)
                 .zIndex(10)
                 if let last = chartData.bars.last {
                     Text("\(chartData.bars.count) \(range.usesDailyBars ? "\(dailyProvider) daily" : "\(minuteProvider) minute") bars · latest \(Date(timeIntervalSince1970: TimeInterval(last.minuteEpochSeconds)).formatted(.dateTime.month().day().hour().minute())) · chart in \(chartCurrency) · trading time · closed sessions compressed")

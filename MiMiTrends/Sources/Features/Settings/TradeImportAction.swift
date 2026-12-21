@@ -3,9 +3,6 @@ import UniformTypeIdentifiers
 
 struct TradeImportAction: View {
     let title: String
-    var showsTitle = true
-    var glass = false
-    var onImport: () -> Void = {}
     @State private var showingImporter = false
     @State private var isImporting = false
     @State private var report: BrokerImportReport?
@@ -14,9 +11,7 @@ struct TradeImportAction: View {
     var body: some View {
         TrendsActionButton(
             title: isImporting ? "Importing…" : title,
-            systemImage: "square.and.arrow.down",
-            showsTitle: showsTitle,
-            glass: glass
+            systemImage: "square.and.arrow.down"
         ) {
             showingImporter = true
         }
@@ -48,7 +43,6 @@ struct TradeImportAction: View {
             defer { isImporting = false }
             do {
                 report = try await TradeImportCoordinator.importScalableCSV(at: url)
-                onImport()
             } catch {
                 errorMessage = error.localizedDescription
             }

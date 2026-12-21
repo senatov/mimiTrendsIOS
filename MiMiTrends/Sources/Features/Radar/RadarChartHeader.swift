@@ -19,76 +19,88 @@ struct RadarChartHeader: View {
     @Binding var showingTrades: Bool
     @Binding var showingSignalFocus: Bool
     @Binding var range: RadarChartRange
-    let onImport: () -> Void
+
+    @State private var showingEvent = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 16) {
-                    instrumentSummary(compact: false)
-                        .frame(width: 580, alignment: .leading)
-                    chartControls(showTitles: true)
-                    Spacer(minLength: 0)
-                }
-                HStack(spacing: 12) {
-                    instrumentSummary(compact: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    chartControls(showTitles: false)
-                }
-            }
-            .padding(.vertical, 4)
+        RadarControlStrip {
+            instrumentSummary
             if let event = eventBar {
-                let volume = event.volumeStatus == .missing ? "unavailable" : Int(event.volume).formatted()
-                let direction = event.close > event.open ? "↑" : event.close < event.open ? "↓" : "→"
-                let time = Date(timeIntervalSince1970: TimeInterval(event.minuteEpochSeconds))
-                    .formatted(date: .abbreviated, time: .shortened)
-                Text("Event candle \(time) \(direction) · O \(event.open.formatted(.number.precision(.fractionLength(2)))) · H \(event.high.formatted(.number.precision(.fractionLength(2)))) · L \(event.low.formatted(.number.precision(.fractionLength(2)))) · C \(event.close.formatted(.number.precision(.fractionLength(2)))) · Volume \(volume)")
-                    .font(.footnote.monospacedDigit())
-                    .foregroundStyle(ink.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityLabel("Event candle \(time), \(direction == "↑" ? "up" : direction == "↓" ? "down" : "flat"). Open \(event.open), high \(event.high), low \(event.low), close \(event.close), volume \(volume)")
-                if let turnover = signal?.recentTurnover {
-                    Text("30-minute turnover \(turnover.formatted(.currency(code: signal?.priceCurrency ?? "USD")))")
-                        .font(.footnote.monospacedDigit())
-                        .foregroundStyle(ink.secondary)
+                Button { showingEvent = true } label: {
+                    Image(systemName: "info.circle").frame(minWidth: 44, minHeight: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Event candle details")
+                .popover(isPresented: $showingEvent) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        let volume = event.volumeStatus == .missing ? "unavailable" : Int(event.volume).formatted()
+                        let direction = event.close > event.open ? "↑" : event.close < event.open ? "↓" : "→"
+                        let time = Date(timeIntervalSince1970: TimeInterval(event.minuteEpochSeconds))
+                            .formatted(date: .abbreviated, time: .shortened)
+                        Text("Event candle \(time) \(direction) · O \(event.open.formatted(.number.precision(.fractionLength(2)))) · H \(event.high.formatted(.number.precision(.fractionLength(2)))) · L \(event.low.formatted(.number.precision(.fractionLength(2)))) · C \(event.close.formatted(.number.precision(.fractionLength(2)))) · Volume \(volume)")
+                            .font(.body.monospacedDigit())
+                            .foregroundStyle(ink.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityLabel("Event candle \(time), \(direction == "↑" ? "up" : direction == "↓" ? "down" : "flat"). Open \(event.open), high \(event.high), low \(event.low), close \(event.close), volume \(volume)")
+                        if let turnover = signal?.recentTurnover {
+                            Text("30-minute turnover \(turnover.formatted(.currency(code: signal?.priceCurrency ?? "USD")))")
+                                .font(.body.monospacedDigit())
+                                .foregroundStyle(ink.secondary)
+                        }
+                    }
+                    .padding()
+                    .lineLimit(nil)
+                    .frame(width: 320)
                 }
             }
             if hasTrades && outsideTradeCount > 0 && range != .trades {
                 HStack(spacing: 10) {
                     Text("\(outsideTradeCount) imported \(outsideTradeCount == 1 ? "trade" : "trades") outside \(range.title)")
-                        .font(.footnote).foregroundStyle(ink.secondary)
+                        .font(.body).foregroundStyle(ink.secondary)
                     TrendsActionButton(title: "Show trade history", systemImage: "clock.arrow.circlepath", tint: .purple) {
                         range = .trades
                         showingTrades = true
                     }
                 }
             }
+            Spacer(minLength: 0)
+            chartControls
         }
     }
 
-    private func instrumentSummary(compact: Bool) -> some View {
-        HStack(spacing: compact ? 8 : 12) {
-            identity(compact: compact)
-            quote(compact: compact)
+    private var instrumentSummary: some View {
+        HStack(spacing: 10) {
+            identity
+            quote
                 .layoutPriority(1)
         }
         .lineLimit(1)
+        .radarArrival(symbol)
     }
 
-    private func chartControls(showTitles: Bool) -> some View {
-        HStack(spacing: 16) {
+    private var chartControls: some View {
+        HStack(spacing: 12) {
             TrendsActionButton(title: "Signal focus", systemImage: "scope",
-                               showsTitle: showTitles, glass: true,
+                               glass: true,
                                tint: showingSignalFocus && focusAvailable ? .purple : .blue) {
                 showingSignalFocus = true
             }
             .disabled(!focusAvailable)
             .accessibilityValue(showingSignalFocus && focusAvailable ? "Selected" : "Not selected")
             TrendsActionButton(title: "Full history", systemImage: "chart.xyaxis.line",
-                               showsTitle: showTitles, glass: true,
+                               glass: true,
                                tint: showingSignalFocus && focusAvailable ? .blue : .purple) {
                 showingSignalFocus = false
             }
+            if hasTrades {
+                TrendsActionButton(title: "Trades", systemImage: "point.topleft.down.curvedto.point.bottomright.up",
+                                   glass: true,
+                                   tint: showingTrades ? .orange : .blue) { showingTrades.toggle() }
+                    .accessibilityLabel("Show imported trades on the chart")
+                    .accessibilityValue(showingTrades ? "On" : "Off")
+            }
+            Spacer(minLength: 0)
+            Text("Range:").font(.body).foregroundStyle(ink.secondary)
             Menu {
                 ForEach(RadarChartRange.allCases) { option in
                     Button {
@@ -105,111 +117,102 @@ struct RadarChartHeader: View {
                 HStack(spacing: 4) {
                     Text(range.title).monospacedDigit()
                     Image(systemName: "chevron.down")
-                        .font(.footnote.weight(.regular))
+                        .font(.body.weight(.regular))
                 }
-                .font(.footnote)
+                .font(.body)
                 .foregroundStyle(.primary)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 4)
-                .glassEffect(.regular, in: Capsule())
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .frame(minWidth: 92, minHeight: GlassControlSize.height)
+                .glassEffect(.regular.interactive(), in: Capsule())
+                .glassBackdropShadow()
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Chart period")
             .accessibilityValue(range.title)
-            TrendsActionButton(title: "Trades", systemImage: "point.topleft.down.curvedto.point.bottomright.up",
-                               showsTitle: showTitles, glass: true,
-                               tint: showingTrades ? .orange : .blue) { showingTrades.toggle() }
-                .accessibilityLabel("Show imported trades on the chart")
-                .accessibilityValue(showingTrades ? "On" : "Off")
-                .disabled(!hasTrades)
-                .opacity(hasTrades ? 1 : 0)
-                .accessibilityHidden(!hasTrades)
-            TradeImportAction(title: "Import trades", showsTitle: showTitles, glass: true, onImport: onImport)
         }
         .lineLimit(1)
-        .fixedSize(horizontal: true, vertical: false)
     }
 
-    private func identity(compact: Bool) -> some View {
-        HStack(spacing: compact ? 6 : 10) {
+    private var identity: some View {
+        HStack(spacing: 10) {
             if !symbol.isEmpty {
-                RadarCompanyMark(metadata: metadata, name: companyName, size: 22, showsPlaceholder: true)
+                RadarCompanyMark(metadata: metadata, name: companyName, size: 25, showsPlaceholder: true)
             }
-            HStack(alignment: .center, spacing: compact ? 5 : 8) {
+            HStack(alignment: .center, spacing: 8) {
                 if let flag = RadarCompanyMetadata.flag(for: RadarCompanyMetadata.listingCountry(for: symbol)) {
                     Text(flag).accessibilityLabel("Listing country")
                 }
                 Text(symbol.isEmpty ? "No symbol selected" : companyName)
-                    .font(.system(size: 18, weight: .light))
+                    .font(.system(size: 20, weight: .light))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .layoutPriority(-1)
                 HStack(spacing: 8) {
-                    Text(symbol).font(.system(.footnote, design: .default).weight(.regular))
+                    Text(symbol).font(.system(.body, design: .default).weight(.regular))
                         .foregroundStyle(ink.blue)
-                    if !compact { Text(currency).font(.footnote).foregroundStyle(ink.secondary) }
+                    Text(currency).font(.body).foregroundStyle(ink.secondary)
                 }
             }
         }
     }
 
     @ViewBuilder
-    private func quote(compact: Bool) -> some View {
+    private var quote: some View {
         if let signal {
             let price = RadarSignalPrice.display(signal, rates: rates, currency: currency)
             HStack(alignment: .center, spacing: 8) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(price.text).font(.body.monospacedDigit())
+                    Text(price.text).font(.title3.weight(.regular).monospacedDigit())
                         .foregroundStyle(ink.price).help(price.explanation)
                     Text(signal.windowChangePercent.formatted(.number.sign(strategy: .always()).precision(.fractionLength(2))) + "%")
                         .font(.callout.monospacedDigit())
                         .foregroundStyle(signal.windowChangePercent < 0 ? ink.fall : ink.rise)
                 }
-                if compact {
-                    compactStatus(signal.currentPrice == nil ? "Event" : "Latest",
-                                  epoch: (signal.currentPriceAtMillis ?? signal.signalEpochMillis) / 1_000)
-                } else {
-                    Text(RadarSignalPresentation.title(for: signal.signalSource))
-                        .font(.footnote).foregroundStyle(ink.blue)
-                    status(signal.currentPrice == nil ? "Event price" : "Latest \(signal.currentPriceSource ?? "price")",
-                           epoch: (signal.currentPriceAtMillis ?? signal.signalEpochMillis) / 1_000)
-                }
+                Text(RadarSignalPresentation.title(for: signal.signalSource))
+                    .font(.body).foregroundStyle(ink.blue)
+                status(signal.currentPrice == nil ? "Event price" : "Latest \(signal.currentPriceSource ?? "price")",
+                       epoch: (signal.currentPriceAtMillis ?? signal.signalEpochMillis) / 1_000)
             }
         } else if let lastBar {
             HStack(alignment: .center, spacing: 8) {
                 Text(lastBar.close, format: .currency(code: currency).precision(.fractionLength(2)))
-                    .font(.body.monospacedDigit())
+                    .font(.title3.weight(.regular).monospacedDigit())
                     .foregroundStyle(ink.price)
-                if compact {
-                    compactStatus("Saved close", epoch: lastBar.minuteEpochSeconds)
-                } else {
-                    status("Saved close", epoch: lastBar.minuteEpochSeconds)
-                }
+                status("Saved close", epoch: lastBar.minuteEpochSeconds)
             }
         }
     }
 
     private func status(_ title: String, epoch: Int64) -> some View {
         HStack(spacing: 8) {
-            Text(title).font(.footnote.weight(.regular))
+            Text(title).font(.body.weight(.regular))
                 .foregroundStyle(ink.purple)
                 .padding(.horizontal, 7).padding(.vertical, 3)
                 .background(.purple.opacity(0.09), in: Capsule())
             Text(Date(timeIntervalSince1970: Double(epoch)), format: .dateTime.day().month().hour().minute())
-                .font(.footnote.monospacedDigit()).foregroundStyle(ink.secondary)
+                .font(.body.monospacedDigit()).foregroundStyle(ink.secondary)
         }
     }
+}
 
-    private func compactStatus(_ title: String, epoch: Int64) -> some View {
-        Text(title)
-            .font(.footnote)
-            .foregroundStyle(ink.purple)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(.purple.opacity(0.09), in: Capsule())
-            .help("\(title) · \(Date(timeIntervalSince1970: Double(epoch)).formatted(.dateTime.day().month().hour().minute()))")
+struct RadarControlStrip<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            row
+            ScrollView(.horizontal) { row.fixedSize() }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var row: some View {
+        HStack(spacing: 10) { content }
+            .lineLimit(1)
+            .padding(.vertical, 4)
     }
 }

@@ -59,16 +59,13 @@ struct LSQuoteHistoryChart: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .center, spacing: 16) {
-                    header
-                    Divider().frame(height: 20)
-                    chartControls
-                }
-                .frame(minWidth: 0, minHeight: 32)
-                .padding(.vertical, 2)
+            RadarControlStrip {
+                header.radarArrival(symbol)
+                Spacer(minLength: 0)
+                viewControls
+                Spacer(minLength: 0)
+                rangeControls
             }
-            .fixedSize(horizontal: false, vertical: true)
             if let errorMessage {
                 ContentUnavailableView("Quote history unavailable", systemImage: "chart.xyaxis.line",
                                        description: Text(errorMessage))
@@ -78,7 +75,7 @@ struct LSQuoteHistoryChart: View {
                                        description: Text("There are no saved bid and ask samples in this period."))
                     .frame(minHeight: 230)
             } else {
-                quoteChart
+                quoteChart.radarArrival(symbol)
                 HStack(spacing: 12) {
                     Label("Bid", systemImage: "line.diagonal")
                         .foregroundStyle(ink.rise)
@@ -103,61 +100,72 @@ struct LSQuoteHistoryChart: View {
     }
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 10) {
-            Text(companyName)
-                .font(.body)
-                .help(companyName)
-            Text("\(symbol) · EUR")
-                .help("Lang & Schwarz quote history")
-                .font(.system(.footnote, design: .monospaced))
-                .foregroundStyle(ink.blue)
-            if let signal {
-                Text("\(signal.signalSource) · \(signal.signalWindowLabel)")
-                    .help("Quote movement; volume unavailable")
-                    .font(.footnote)
-                    .foregroundStyle(ink.secondary)
+        HStack(spacing: 10) {
+            HStack(alignment: .center, spacing: 10) {
+                Text(companyName)
+                    .font(.title3.weight(.regular))
+                    .layoutPriority(-1)
+                    .help(companyName)
+                Text("\(symbol) · EUR")
+                    .help("Lang & Schwarz quote history")
+                    .font(.system(.body, design: .monospaced))
+                    .foregroundStyle(ink.blue)
+                if let signal {
+                    Text("\(signal.signalSource) · \(signal.signalWindowLabel)")
+                        .help("Quote movement; volume unavailable")
+                        .font(.body)
+                        .foregroundStyle(ink.secondary)
+                }
             }
-            if let quote = displayedQuote {
-                Text((selectedPrice ?? quote.midpoint), format: .currency(code: "EUR").precision(.fractionLength(2)))
-                    .font(.body.monospacedDigit())
-                    .foregroundStyle(ink.price)
-                    .contentTransition(.numericText())
-                Text("BID \(quote.bid.formatted(.currency(code: "EUR").precision(.fractionLength(2))))  ASK \(quote.ask.formatted(.currency(code: "EUR").precision(.fractionLength(2))))")
-                    .font(.footnote.monospacedDigit())
-                    .foregroundStyle(ink.secondary)
-                Text(quoteDate(quote))
-                    .font(.footnote.monospacedDigit())
-                    .foregroundStyle(ink.purple)
+            HStack(spacing: 10) {
+                if let quote = displayedQuote {
+                    Text((selectedPrice ?? quote.midpoint), format: .currency(code: "EUR").precision(.fractionLength(2)))
+                        .font(.title3.weight(.regular).monospacedDigit())
+                        .foregroundStyle(ink.price)
+                        .contentTransition(.numericText())
+                    Text("BID \(quote.bid.formatted(.currency(code: "EUR").precision(.fractionLength(2))))  ASK \(quote.ask.formatted(.currency(code: "EUR").precision(.fractionLength(2))))")
+                        .font(.body.monospacedDigit())
+                        .foregroundStyle(ink.secondary)
+                    Text(quoteDate(quote))
+                        .font(.body.monospacedDigit())
+                        .foregroundStyle(ink.purple)
+                }
             }
         }
         .lineLimit(1)
     }
 
-    private var chartControls: some View {
+    private var viewControls: some View {
         HStack(spacing: 8) {
-                Text("VIEW")
-                    .font(.system(.footnote, design: .monospaced).weight(.regular))
-                    .tracking(0.8)
-                    .foregroundStyle(ink.secondary)
-                TrendsActionButton(title: "Signal focus", systemImage: "scope",
-                                   tint: showingSignalFocus && focusAvailable ? .purple : .blue) {
-                    showingSignalFocus = true
-                }
-                .disabled(!focusAvailable)
-                TrendsActionButton(title: "Full history", systemImage: "chart.xyaxis.line",
-                                   tint: showingSignalFocus && focusAvailable ? .blue : .purple) {
-                    showingSignalFocus = false
-                }
-                Text("RANGE")
-                    .font(.system(.footnote, design: .monospaced).weight(.regular))
-                    .tracking(0.8)
-                    .foregroundStyle(ink.secondary)
-                Picker("Chart period", selection: rangeBinding) {
-                    ForEach(availableRanges) { option in Text(option.title).tag(option) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 248)
+            Text("View:")
+                .font(.body)
+                .tracking(0.8)
+                .foregroundStyle(ink.secondary)
+            TrendsActionButton(title: "Signal focus", systemImage: "scope", glass: true,
+                               tint: showingSignalFocus && focusAvailable ? .purple : .blue) {
+                showingSignalFocus = true
+            }
+            .disabled(!focusAvailable)
+            TrendsActionButton(title: "Full history", systemImage: "chart.xyaxis.line", glass: true,
+                               tint: showingSignalFocus && focusAvailable ? .blue : .purple) {
+                showingSignalFocus = false
+            }
+        }
+    }
+
+    private var rangeControls: some View {
+        HStack(spacing: 8) {
+            Text("Range:")
+                .font(.body)
+                .tracking(0.8)
+                .foregroundStyle(ink.secondary)
+            Picker("Chart period", selection: rangeBinding) {
+                ForEach(availableRanges) { option in Text(option.title).tag(option) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .controlSize(.large)
+            .frame(width: 264)
         }
     }
 

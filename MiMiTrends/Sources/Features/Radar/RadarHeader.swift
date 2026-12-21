@@ -24,10 +24,10 @@ struct RadarHeader: ToolbarContent {
 
     private func controls(labels: Bool) -> some View {
         HStack(spacing: 6) {
-            TrendsActionButton(title: "Sources", systemImage: sourcesOpen ? "sidebar.right.fill" : "sidebar.right", showsTitle: labels, action: onToggleSources)
+            TrendsActionButton(title: "Sources", systemImage: sourcesOpen ? "sidebar.right.fill" : "sidebar.right", showsTitle: labels, glass: true, glassWidth: GlassControlSize.toolbarWidth, action: onToggleSources)
                 .accessibilityLabel(sourcesOpen ? "Hide sources" : "Show sources")
                 .accessibilityValue(sourcesOpen ? "Open" : "Closed")
-            TrendsActionButton(title: "Refresh", systemImage: "arrow.clockwise", showsTitle: labels, action: onRefresh)
+            TrendsActionButton(title: "Refresh", systemImage: "arrow.clockwise", showsTitle: labels, glass: true, glassWidth: GlassControlSize.toolbarWidth, action: onRefresh)
                 .accessibilityLabel("Refresh saved signals")
                 .accessibilityValue(candidateCount.map { "\($0) EIX candidates" } ?? "Loading EIX candidates")
             watchlistButton(labels: labels)
@@ -35,7 +35,7 @@ struct RadarHeader: ToolbarContent {
     }
 
     private func watchlistButton(labels: Bool) -> some View {
-        TrendsActionButton(title: "Watchlist", systemImage: "star", showsTitle: labels, action: onManageWatchlist)
+        TrendsActionButton(title: "Watchlist", systemImage: "star", showsTitle: labels, glass: true, glassWidth: GlassControlSize.toolbarWidth, action: onManageWatchlist)
             .accessibilityIdentifier("editWatchlistButton")
     }
 }

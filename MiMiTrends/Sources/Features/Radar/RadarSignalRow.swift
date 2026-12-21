@@ -3,6 +3,7 @@ import SwiftUI
 struct RadarSignalRow: View {
     @Environment(RadarTableColorStore.self) private var tableColors
     @Environment(RadarTableTypographyStore.self) private var tableTypography
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage("controls.button.iconColor.v1") private var actionIconColor = ""
     @State private var menuCommand: RadarMenuCommand?
@@ -33,19 +34,22 @@ struct RadarSignalRow: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(backgroundColor)
+        .background {
+            backgroundColor.animation(reduceMotion ? nil : .spring(duration: 0.26, bounce: 0.12), value: isSelected)
+        }
         .overlay {
             if !compact {
                 RadarSignalColumnLines(widths: widths, color: tableColor(.signalGrid), horizontalInset: 8)
             }
         }
         .overlay {
-            if isSelected {
-                Rectangle()
-                    .strokeBorder(tableColor(.selectedBorder), lineWidth: 1)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
+            Rectangle()
+                .strokeBorder(tableColor(.selectedBorder), lineWidth: 1)
+                .scaleEffect(y: isSelected ? 1 : 0.88)
+                .opacity(isSelected ? 1 : 0)
+                .animation(reduceMotion ? nil : .spring(duration: 0.28, bounce: 0.18), value: isSelected)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
         .contentShape(Rectangle())
         .onTapGesture(perform: onSelect)

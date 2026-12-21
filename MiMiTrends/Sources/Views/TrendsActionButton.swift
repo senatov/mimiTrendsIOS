@@ -1,10 +1,25 @@
 import SwiftUI
 
+enum GlassControlSize {
+    #if os(macOS)
+    static let height: CGFloat = 36
+    static let chartWidth: CGFloat = 142
+    static let toolbarWidth: CGFloat = 116
+    static let segmentWidth: CGFloat = 110
+    #else
+    static let height: CGFloat = 44
+    static let chartWidth: CGFloat = 166
+    static let toolbarWidth: CGFloat = 136
+    static let segmentWidth: CGFloat = 126
+    #endif
+}
+
 struct TrendsActionButton: View {
     let title: String
     let systemImage: String
     var showsTitle = true
     var glass = false
+    var glassWidth = GlassControlSize.chartWidth
     var tint: Color = .blue
     var role: ButtonRole? = nil
     let action: () -> Void
@@ -14,9 +29,9 @@ struct TrendsActionButton: View {
         Button(role: role, action: action) {
             HStack(spacing: glass ? 4 : 6) {
                 Image(systemName: systemImage)
-                    .font(.system(size: glass ? 14 : 17, weight: .light))
+                    .font(.system(size: glass ? 16 : 17, weight: .light))
                     .foregroundStyle(RadarColorHex.color(iconColor) ?? tint)
-                    .frame(width: glass ? 15 : 18, height: glass ? 15 : 18)
+                    .frame(width: glass ? 17 : 18, height: glass ? 17 : 18)
                 if showsTitle {
                     if !glass {
                         Rectangle()
@@ -28,6 +43,7 @@ struct TrendsActionButton: View {
             }
             .lineLimit(1)
             .truncationMode(.tail)
+            .frame(minWidth: glass ? (showsTitle ? glassWidth : GlassControlSize.height) - 24 : nil)
         }
         .buttonStyle(TrendsActionButtonStyle(tint: tint, glass: glass))
         .accessibilityLabel(title)
@@ -77,9 +93,11 @@ private struct TrendsActionButtonBody: View {
             configuration.label
                 .font(buttonFont)
                 .foregroundStyle(glassText)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 4)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .frame(minHeight: GlassControlSize.height)
                 .glassEffect(.regular.tint(tint.opacity(0.08)).interactive(), in: Capsule())
+                .glassBackdropShadow(pressed: configuration.isPressed)
                 .frame(minWidth: minimumWidth, minHeight: minimumHeight)
                 .contentShape(Rectangle())
                 .opacity(isEnabled ? 1 : 0.5)
@@ -168,7 +186,7 @@ private struct TrendsActionButtonBody: View {
 
     private var buttonFont: Font {
         if dynamicTypeSize.isAccessibilitySize { return .body }
-        let size = CGFloat(tiny ? max(10, fontSize - 3) : fontSize)
+        let size = CGFloat(tiny ? max(10, fontSize - 3) : fontSize + (glass ? 2 : 0))
         let design: Font.Design = switch fontFamily {
         case "Rounded": .rounded
         case "Monospaced": .monospaced
@@ -200,5 +218,28 @@ private struct TrendsActionButtonBody: View {
         #else
         return 0
         #endif
+    }
+}
+
+private struct GlassBackdropShadow: ViewModifier {
+    @AppStorage("controls.button.shadowRadius.v1") private var radius = ControlAppearance.buttonShadowRadius
+    @AppStorage("controls.button.shadowY.v1") private var y = ControlAppearance.buttonShadowY
+    @AppStorage("controls.button.shadowColor.v1") private var color = ControlAppearance.buttonShadowColor
+    let pressed: Bool
+
+    func body(content: Content) -> some View {
+        content.background {
+            Capsule()
+                .fill((RadarColorHex.color(color) ?? .black).opacity(pressed ? 0.05 : 0.13))
+                .blur(radius: pressed ? 0.5 : radius + 1)
+                .offset(y: pressed ? 0.5 : y)
+                .allowsHitTesting(false)
+        }
+    }
+}
+
+extension View {
+    func glassBackdropShadow(pressed: Bool = false) -> some View {
+        modifier(GlassBackdropShadow(pressed: pressed))
     }
 }
