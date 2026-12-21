@@ -9,11 +9,12 @@ struct TableColorSettingsView: View {
     var body: some View {
         SettingsPage(title: "Color Table", subtitle: "Table colors and typography") { _ in
             typographyGroup
+            tableGroup("Radar panels", colors: [.panelBorder, .chartPurple, .chartOrange])
             tableGroup(
                 "Live radar",
                 colors: [.signalTableFill, .signalHeaderFill, .signalHeaderText, .signalGrid,
                          .signalBodyText, .signalMutedText, .signalRowFill,
-                         .rise, .fall, .selectedRow, .criticalRow, .signalActionAccent]
+                         .rise, .fall, .selectedRow, .selectedBorder, .criticalRow, .signalActionAccent]
             )
             tableGroup(
                 "Source telemetry",
@@ -59,11 +60,15 @@ struct TableColorSettingsView: View {
                 Text("Preview")
                     .frame(width: 150, alignment: .trailing)
                 Text("Company name    ↑ SUSTAINED RISE    +3.25% / 45m")
-                    .font(typography.font)
+                    .font(typography.signalFont)
+                    .foregroundStyle(colors.color(.signalBodyText, dark: colorScheme == .dark))
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(8)
-                    .background(SettingsColors.group, in: RoundedRectangle(cornerRadius: 6))
+                    .background(colors.color(.selectedRow, dark: colorScheme == .dark))
+                    .overlay {
+                        Rectangle().strokeBorder(colors.color(.selectedBorder, dark: colorScheme == .dark), lineWidth: 1)
+                    }
             }
         }
     }
@@ -73,6 +78,15 @@ struct TableColorSettingsView: View {
             ForEach(roles) { role in
                 colorRow(role)
             }
+        }
+    }
+
+    private func defaultCode(_ role: RadarTableColorRole) -> String {
+        switch role {
+        case .signalHeaderFill, .signalHeaderText, .signalBodyText, .signalTableFill, .signalRowFill:
+            return "System"
+        default:
+            return RadarColorHex.hex(role.defaultColor(dark: colorScheme == .dark)) ?? "System"
         }
     }
 
@@ -93,7 +107,7 @@ struct TableColorSettingsView: View {
             ), supportsOpacity: false)
             .labelsHidden()
             .frame(width: 34)
-            Text(colors.hexValue(for: role) ?? (colorScheme == .dark ? role.defaultHexDark : role.defaultHexLight))
+            Text(colors.hexValue(for: role) ?? defaultCode(role))
                 .font(.system(.caption, design: .monospaced))
                 .foregroundStyle(.secondary)
                 .frame(width: 72, alignment: .leading)

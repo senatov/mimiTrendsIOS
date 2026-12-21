@@ -21,6 +21,31 @@ final class RadarTableColorStoreTests: XCTestCase {
         }
     }
 
+    func testBordersAndChartColorsPersistAndResetIndependently() throws {
+        let suite = "radar-borders-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let colors = RadarTableColorStore(defaults: defaults)
+        let roles: [RadarTableColorRole] = [.panelBorder, .signalGrid, .sourceGrid, .selectedBorder, .chartPurple, .chartOrange]
+        let custom = try XCTUnwrap(RadarColorHex.color("123456"))
+        for role in roles { colors.set(custom, for: role) }
+        let restored = RadarTableColorStore(defaults: defaults)
+        let ink = RadarTextPalette(dark: false, colors: restored)
+        XCTAssertEqual(RadarColorHex.hex(ink.purple), "123456")
+        XCTAssertEqual(RadarColorHex.hex(ink.orange), "123456")
+        XCTAssertFalse(restored.isCustomized(.selectedRow))
+        for role in roles { XCTAssertEqual(restored.hexValue(for: role), "123456") }
+        restored.reset(.selectedBorder)
+        XCTAssertEqual(RadarColorHex.hex(restored.color(.selectedBorder, dark: false)), "123A70")
+        XCTAssertTrue(restored.isCustomized(.panelBorder))
+        restored.resetAll()
+        for role in roles {
+            XCTAssertNil(defaults.string(forKey: role.key))
+            XCTAssertEqual(RadarColorHex.hex(restored.color(role, dark: false)), role.defaultHexLight)
+            XCTAssertEqual(RadarColorHex.hex(restored.color(role, dark: true)), role.defaultHexDark)
+        }
+    }
+
     func testOverridePersistsAndResetRestoresAppearanceDefaults() throws {
         let suite = "radar-table-colors-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

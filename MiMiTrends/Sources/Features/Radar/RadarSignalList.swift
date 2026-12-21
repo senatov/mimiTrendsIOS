@@ -4,6 +4,7 @@ import AppKit
 #endif
 
 struct RadarSignalList: View {
+    @Environment(\.pixelLength) private var pixel
     @Environment(RadarTableColorStore.self) private var tableColors
     @Environment(RadarTableTypographyStore.self) private var tableTypography
     @Environment(\.colorScheme) private var colorScheme
@@ -112,7 +113,7 @@ struct RadarSignalList: View {
                         .frame(maxWidth: 200)
                 }
             }
-            Divider()
+            tableSeparator
             Text("WATCH rows are unconfirmed. SAVED shows an earlier observation. Y delayed indicates delayed candles.")
                 .font(.footnote)
                 .foregroundStyle(tableColor(.signalMutedText))
@@ -358,7 +359,7 @@ struct RadarSignalList: View {
     private var tableSeparator: some View {
         Rectangle()
             .fill(tableColor(.signalGrid))
-            .frame(height: 0.5)
+            .frame(height: pixel)
             .accessibilityHidden(true)
     }
 

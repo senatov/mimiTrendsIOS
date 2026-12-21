@@ -39,6 +39,14 @@ struct RadarSignalRow: View {
                 RadarSignalColumnLines(widths: widths, color: tableColor(.signalGrid), horizontalInset: 8)
             }
         }
+        .overlay {
+            if isSelected {
+                Rectangle()
+                    .strokeBorder(tableColor(.selectedBorder), lineWidth: 1)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
         .contentShape(Rectangle())
         .onTapGesture(perform: onSelect)
         .accessibilityElement(children: .contain)
@@ -342,6 +350,7 @@ enum RadarSearchKeyword {
 }
 
 struct RadarSignalColumnLines: View {
+    @Environment(\.pixelLength) private var pixel
     let widths: RadarSignalColumnWidths
     let color: Color
     let horizontalInset: CGFloat
@@ -351,12 +360,13 @@ struct RadarSignalColumnLines: View {
             Path { path in
                 var x = horizontalInset + widths.company
                 for width in [widths.event, widths.movement, widths.window, widths.price] {
-                    path.move(to: CGPoint(x: x, y: 0))
-                    path.addLine(to: CGPoint(x: x, y: geometry.size.height))
+                    let center = (x / pixel).rounded(.down) * pixel + pixel / 2
+                    path.move(to: CGPoint(x: center, y: 0))
+                    path.addLine(to: CGPoint(x: center, y: geometry.size.height))
                     x += width
                 }
             }
-            .stroke(color, lineWidth: 1)
+            .stroke(color, lineWidth: pixel)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)

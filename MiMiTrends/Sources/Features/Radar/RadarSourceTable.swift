@@ -16,6 +16,7 @@ struct RadarTelemetrySource: Identifiable {
 }
 
 struct RadarSourceTable: View {
+    @Environment(\.pixelLength) private var pixel
     @Environment(RadarTableColorStore.self) private var tableColors
     @Environment(RadarTableTypographyStore.self) private var tableTypography
     @Environment(\.colorScheme) private var colorScheme
@@ -81,7 +82,7 @@ struct RadarSourceTable: View {
                 if source.id != sources.last?.id {
                     Rectangle()
                         .fill(tableColor(.sourceGrid))
-                        .frame(height: 1)
+                        .frame(height: pixel)
                         .accessibilityHidden(true)
                 }
             }

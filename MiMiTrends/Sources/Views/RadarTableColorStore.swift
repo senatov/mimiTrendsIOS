@@ -5,7 +5,7 @@ enum RadarTableColorRole: String, CaseIterable, Identifiable {
     case signalTableFill, signalHeaderFill, signalHeaderText, signalGrid, signalBodyText, signalMutedText, signalRowFill, signalActionAccent
     case sourceTableFill, sourceHeaderFill, sourceHeaderText, sourceGrid, sourceBodyText, sourceMutedText, sourceRowFill, sourceActionAccent
     case headerFill, headerText, grid, bodyText, mutedText
-    case rise, fall, selectedRow, criticalRow
+    case rise, fall, selectedRow, criticalRow, selectedBorder, panelBorder, chartPurple, chartOrange
     case sourceActive, sourceAttention, sourceInactive, actionAccent
 
     var id: String { rawValue }
@@ -28,7 +28,11 @@ enum RadarTableColorRole: String, CaseIterable, Identifiable {
         case .mutedText: "Secondary text"
         case .rise: "Rising signals"
         case .fall: "Falling signals"
-        case .selectedRow: "Selected signal"
+        case .selectedRow: "Selected row fill"
+        case .selectedBorder: "Selected row border"
+        case .panelBorder: "Panel border"
+        case .chartPurple: "Chart status text"
+        case .chartOrange: "Chart amber text"
         case .criticalRow: "Rapid drop row"
         case .sourceActive: "Active source"
         case .sourceAttention: "Source needing attention"
@@ -42,7 +46,11 @@ enum RadarTableColorRole: String, CaseIterable, Identifiable {
         case .signalTableFill, .sourceTableFill: "FFFFFF"
         case .signalHeaderFill, .sourceHeaderFill: "EAF4FC"
         case .signalHeaderText, .sourceHeaderText: "233A55"
-        case .signalGrid, .sourceGrid: "C5D9ED"
+        case .signalGrid, .sourceGrid: "D0D0D0"
+        case .panelBorder: "B6B6B6"
+        case .selectedBorder: "123A70"
+        case .chartPurple: "4F2173"
+        case .chartOrange: "794005"
         case .signalBodyText, .sourceBodyText: "17365F"
         case .signalMutedText, .sourceMutedText: "31506B"
         case .signalRowFill, .sourceRowFill: "FFFFFF"
@@ -68,7 +76,11 @@ enum RadarTableColorRole: String, CaseIterable, Identifiable {
         case .signalTableFill, .sourceTableFill: "20252B"
         case .signalHeaderFill, .sourceHeaderFill: "30465B"
         case .signalHeaderText, .sourceHeaderText: "FFF1BE"
-        case .signalGrid, .sourceGrid: "4A6077"
+        case .signalGrid, .sourceGrid: "515151"
+        case .panelBorder: "696969"
+        case .selectedBorder: "83B7FF"
+        case .chartPurple: "DBBDFF"
+        case .chartOrange: "FFBE5D"
         case .signalBodyText, .sourceBodyText: "F1F7FF"
         case .signalMutedText, .sourceMutedText: "C7D9EB"
         case .signalRowFill, .sourceRowFill: "20252B"
@@ -100,8 +112,6 @@ enum RadarTableColorRole: String, CaseIterable, Identifiable {
         case .signalHeaderFill: Color.primary.opacity(0.055)
         case .signalHeaderText, .signalBodyText: .primary
         case .signalMutedText: dark ? Color(white: 0.81) : Color(white: 0.29)
-        case .signalGrid: Color.primary.opacity(0.11)
-        case .selectedRow: Color.accentColor.opacity(0.08)
         default: RadarColorHex.color(dark ? defaultHexDark : defaultHexLight)!
         }
     }
@@ -207,12 +217,19 @@ enum RadarColorHex {
     }
 }
 
+@MainActor
 struct RadarTextPalette {
     let dark: Bool
-    var secondary: Color { RadarTableColorRole.signalMutedText.defaultColor(dark: dark) }
-    var blue: Color { RadarTableColorRole.signalActionAccent.defaultColor(dark: dark) }
-    var rise: Color { RadarTableColorRole.rise.defaultColor(dark: dark) }
-    var fall: Color { RadarTableColorRole.fall.defaultColor(dark: dark) }
-    var orange: Color { RadarTableColorRole.sourceAttention.defaultColor(dark: dark) }
-    var purple: Color { dark ? Color(red: 0.86, green: 0.74, blue: 1) : Color(red: 0.31, green: 0.13, blue: 0.45) }
+    var colors: RadarTableColorStore?
+
+    private func color(_ role: RadarTableColorRole) -> Color {
+        colors?.color(role, dark: dark) ?? role.defaultColor(dark: dark)
+    }
+
+    var secondary: Color { color(.signalMutedText) }
+    var blue: Color { color(.signalActionAccent) }
+    var rise: Color { color(.rise) }
+    var fall: Color { color(.fall) }
+    var orange: Color { color(.chartOrange) }
+    var purple: Color { color(.chartPurple) }
 }

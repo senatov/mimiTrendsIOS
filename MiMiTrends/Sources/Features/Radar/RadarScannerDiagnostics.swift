@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Shows the combined discovery candidates.
 struct RadarScannerDiagnostics: View {
+    @Environment(\.pixelLength) private var pixel
     @Environment(RadarTableColorStore.self) private var colors
     @Environment(\.colorScheme) private var colorScheme
     let candidates: [RadarCompanyCandidate]
@@ -87,7 +88,7 @@ struct RadarScannerDiagnostics: View {
         LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(visible, id: \.symbol) { candidate in
                 RadarCandidateRow(candidate: candidate, tickerColor: color(.sourceMutedText))
-                Divider()
+                Rectangle().fill(color(.sourceGrid)).frame(height: pixel).accessibilityHidden(true)
             }
             if visible.isEmpty {
                 Text(candidates.isEmpty ? "Preparing the scan pool…" : "No matching candidates")

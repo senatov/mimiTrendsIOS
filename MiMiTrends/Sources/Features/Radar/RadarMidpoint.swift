@@ -109,6 +109,8 @@ extension RadarView {
 }
 
 struct RadarPriceCell: View {
+    @Environment(RadarTableColorStore.self) private var colors
+    @Environment(\.colorScheme) private var scheme
     let signal: ScanResult
     let midpoint: RadarMidpoint?
     let rates: DisplayCurrencyRates?
@@ -122,7 +124,7 @@ struct RadarPriceCell: View {
                 VStack(alignment: .trailing, spacing: 1) {
                     Text(price, format: .currency(code: currency))
                     Text("\(midpoint.source) · \(Int(context.date.timeIntervalSince(midpoint.time)))s")
-                        .font(.footnote).foregroundStyle(.primary.opacity(0.78))
+                        .font(.footnote).foregroundStyle(colors.color(.signalMutedText, dark: scheme == .dark))
                 }
                 .help("Bid/ask midpoint at \(midpoint.time.formatted(date: .omitted, time: .standard)). Event age and movement refer to the original event.")
                 .accessibilityLabel("\(midpoint.source) midpoint \(price.formatted(.currency(code: currency)))")

@@ -2,7 +2,8 @@ import SwiftUI
 
 struct RadarChartHeader: View {
     @Environment(\.colorScheme) private var scheme
-    private var ink: RadarTextPalette { RadarTextPalette(dark: scheme == .dark) }
+    @Environment(RadarTableColorStore.self) private var palette: RadarTableColorStore?
+    private var ink: RadarTextPalette { RadarTextPalette(dark: scheme == .dark, colors: palette) }
 
     let symbol: String
     let companyName: String

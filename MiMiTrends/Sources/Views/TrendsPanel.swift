@@ -22,7 +22,13 @@ enum TrendsColors {
 }
 
 struct TrendsPanel: ViewModifier {
+    @Environment(RadarTableColorStore.self) private var colors: RadarTableColorStore?
+    @Environment(\.pixelLength) private var pixel
     @Environment(\.colorScheme) private var colorScheme
+    private var border: Color {
+        colors?.color(.panelBorder, dark: colorScheme == .dark)
+            ?? RadarTableColorRole.panelBorder.defaultColor(dark: colorScheme == .dark)
+    }
     @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
@@ -35,7 +41,8 @@ struct TrendsPanel: ViewModifier {
             }
             .overlay {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(.primary.opacity(contrast == .increased ? 0.32 : 0.18), lineWidth: 1)
+                    .strokeBorder(border, lineWidth: contrast == .increased ? 2 * pixel : pixel)
+                    .allowsHitTesting(false)
             }
     }
 }

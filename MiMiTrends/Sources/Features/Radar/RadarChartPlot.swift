@@ -3,7 +3,8 @@ import SwiftUI
 
 struct RadarChartPlot: View {
     @Environment(\.colorScheme) private var scheme
-    private var ink: RadarTextPalette { RadarTextPalette(dark: scheme == .dark) }
+    @Environment(RadarTableColorStore.self) private var palette: RadarTableColorStore?
+    private var ink: RadarTextPalette { RadarTextPalette(dark: scheme == .dark, colors: palette) }
 
     let data: RadarChartData
     let symbol: String

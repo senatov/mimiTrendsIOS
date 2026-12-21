@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct RadarSourcePanel: View {
+    @Environment(\.pixelLength) private var pixel
     @Environment(RadarTableColorStore.self) private var tableColors
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -60,10 +61,10 @@ struct RadarSourcePanel: View {
             Text("Sources")
                 .font(.subheadline.weight(.semibold))
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Divider()
+            Rectangle().fill(tableColor(.sourceGrid)).frame(height: pixel).accessibilityHidden(true)
             RadarSourceTable(sources: telemetrySources)
             if let status = lsStatus, !status.quoteMoves.isEmpty {
-                Divider()
+                Rectangle().fill(tableColor(.sourceGrid)).frame(height: pixel).accessibilityHidden(true)
                 Text("L&S quote movements · no trade volume")
                     .font(.caption.weight(.semibold))
                 ForEach(Array(status.quoteMoves.prefix(5)), id: \.symbol) { move in
