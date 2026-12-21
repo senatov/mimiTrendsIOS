@@ -101,6 +101,14 @@ struct RadarView: View {
                                 onManageWatchlist: onManageWatchlist)
                 }
             }
+            #if os(macOS)
+            .onReceive(NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)) { event in
+                if let menu = event.object as? NSMenu { RadarMenuHints.shared.start(menu) }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSMenu.didEndTrackingNotification)) { event in
+                if let menu = event.object as? NSMenu { RadarMenuHints.shared.stop(menu) }
+            }
+            #endif
             .task(id: "\(scenePhase)|\(maxResults)|\(maxAgeHours)") { await refreshSignalHistoryWhileActive() }
             .task(id: "\(companyMetadataRequestKey)|\(providerConfigurationRevision)") {
                 guard await ensureAutomaticProvidersReady() else { return }

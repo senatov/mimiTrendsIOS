@@ -156,29 +156,30 @@ private struct RadarChartMenu: ViewModifier {
     }
 
     private var quickActions: some View {
-        ControlGroup {
-            if let signal {
-                let title = signal.selected ? "Refresh Radar Chart" : "Show in Radar Chart"
-                Button { signal.command.wrappedValue = .select } label: {
-                    RadarMenuLabel(title, signal.selected ? "arrow.clockwise" : "chart.xyaxis.line", .teal, quick: true)
-                }
-                .help(title)
-            }
-            copyButton("Copy Ticker", "number", .blue, symbol)
-            copyButton("Copy Company Name", "building.2", .indigo, name)
-            copyButton("Copy Search Keyword", "text.magnifyingglass", .purple,
-                       RadarSearchKeyword.from(companyName: name, symbol: symbol))
-            copyButton("Copy ISIN", "barcode", .orange, isin ?? "")
-                .disabled(isin?.isEmpty != false)
-            #if os(macOS)
-            shareAction
-            infoAction
-            #endif
-        }
         #if os(macOS)
-        .controlGroupStyle(.palette)
+        ControlGroup { quickButtons }.controlGroupStyle(.palette)
         #else
-        .controlGroupStyle(.compactMenu)
+        quickButtons
+        #endif
+    }
+
+    @ViewBuilder private var quickButtons: some View {
+        if let signal {
+            let title = signal.selected ? "Refresh Radar Chart" : "Show in Radar Chart"
+            Button { signal.command.wrappedValue = .select } label: {
+                RadarMenuLabel(title, signal.selected ? "arrow.clockwise" : "chart.xyaxis.line", .teal, quick: true)
+            }
+            .help(title)
+        }
+        copyButton("Copy Ticker", "number", .blue, symbol)
+        copyButton("Copy Company Name", "building.2", .indigo, name)
+        copyButton("Copy Search Keyword", "text.magnifyingglass", .purple,
+                   RadarSearchKeyword.from(companyName: name, symbol: symbol))
+        copyButton("Copy ISIN", "barcode", .orange, isin ?? "")
+            .disabled(isin?.isEmpty != false)
+        #if os(macOS)
+        shareAction
+        infoAction
         #endif
     }
 
@@ -300,6 +301,81 @@ private enum RadarMenuArtwork {
         image.isTemplate = false
         cache[key] = image
         return image
+    }
+}
+#endif
+
+#if os(macOS)
+@MainActor
+final class RadarMenuHints: NSObject {
+    static let shared = RadarMenuHints()
+    private weak var root: NSMenu?
+    private var timer: Timer?
+    private var title: String?
+    private var since = ProcessInfo.processInfo.systemUptime
+    private let label = NSTextField(labelWithString: "")
+    private lazy var panel: NSPanel = {
+        let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
+                            backing: .buffered, defer: true)
+        panel.level = NSWindow.Level(rawValue: NSWindow.Level.popUpMenu.rawValue + 1)
+        panel.ignoresMouseEvents = true
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        let background = NSVisualEffectView()
+        background.material = .toolTip
+        background.state = .active
+        background.wantsLayer = true
+        background.layer?.cornerRadius = 6
+        label.font = .toolTipsFont(ofSize: 0)
+        background.addSubview(label)
+        panel.contentView = background
+        return panel
+    }()
+
+    func start(_ menu: NSMenu) {
+        guard let group = menu.items.first?.submenu, group.presentationStyle == .palette,
+              group.items.contains(where: { $0.title == "Copy Ticker" }) else { return }
+        if let root { stop(root) }
+        root = menu
+        for item in group.items { item.toolTip = item.title }
+        let poll = Timer(timeInterval: 0.06, target: self, selector: #selector(update), userInfo: nil, repeats: true)
+        timer = poll
+        RunLoop.main.add(poll, forMode: .common)
+        RunLoop.main.add(poll, forMode: .eventTracking)
+    }
+
+    func stop(_ menu: NSMenu) {
+        guard menu === root else { return }
+        timer?.invalidate()
+        timer = nil
+        title = nil
+        panel.orderOut(nil)
+        root = nil
+    }
+
+    @objc private func update() {
+        let items = root?.items.first?.submenu?.items ?? []
+        let mouse = NSEvent.mouseLocation
+        let current = items.first { $0.accessibilityFrame().contains(mouse) || $0.isHighlighted }?.title
+        let now = ProcessInfo.processInfo.systemUptime
+        if current != title {
+            panel.orderOut(nil)
+            title = current
+            since = now
+        }
+        guard let current, now - since > 0.35, !panel.isVisible else { return }
+        label.stringValue = current
+        label.sizeToFit()
+        label.setFrameOrigin(NSPoint(x: 8, y: 4))
+        var rect = NSRect(x: mouse.x + 8, y: mouse.y + 20,
+                          width: label.frame.width + 16, height: label.frame.height + 8)
+        if let screen = NSScreen.screens.first(where: { $0.frame.contains(mouse) }) {
+            rect.origin.x = min(rect.minX, screen.visibleFrame.maxX - rect.width)
+            if rect.maxY > screen.visibleFrame.maxY { rect.origin.y = mouse.y - rect.height - 20 }
+        }
+        panel.setFrame(rect, display: true)
+        panel.orderFrontRegardless()
     }
 }
 #endif
