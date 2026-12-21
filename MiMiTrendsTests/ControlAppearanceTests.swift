@@ -24,6 +24,23 @@ final class ControlAppearanceTests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testFocusActionKeepsItsSizeWithoutASignal() {
+        func size(_ focused: Bool, available: Bool) -> CGSize {
+            let button = RadarFocusButton(showingFocus: .constant(focused), available: available)
+            #if os(macOS)
+            return NSHostingView(rootView: button).fittingSize
+            #else
+            return UIHostingController(rootView: button).sizeThatFits(in: CGSize(width: 600, height: 100))
+            #endif
+        }
+        let history = size(true, available: true)
+        XCTAssertGreaterThanOrEqual(history.height, GlassControlSize.height)
+        XCTAssertEqual(history, size(false, available: true))
+        XCTAssertEqual(history, size(false, available: false))
+        XCTAssertEqual(history, size(true, available: false))
+    }
+
     func testAutomaticTextContrastsWithSavedButtonBackground() throws {
         let lightBackground = try XCTUnwrap(ControlAppearance.contrastingTextColor(for: "FFFFFF"))
         let darkBackground = try XCTUnwrap(ControlAppearance.contrastingTextColor(for: "172B48"))

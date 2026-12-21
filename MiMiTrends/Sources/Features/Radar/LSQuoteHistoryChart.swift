@@ -63,12 +63,10 @@ struct LSQuoteHistoryChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             RadarControlStrip {
-                header.radarArrival(symbol)
+                header.fixedSize().radarArrival(symbol)
                 Spacer(minLength: 0)
-                if focusAvailable {
-                    RadarFocusButton(showingFocus: $showingSignalFocus)
-                }
-                Spacer(minLength: 0)
+                RadarFocusButton(showingFocus: $showingSignalFocus, available: focusAvailable)
+                    .padding(.trailing, 14)
                 rangeControls
             }
             if let errorMessage {

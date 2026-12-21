@@ -59,7 +59,7 @@ struct RadarChartHeader: View {
 
     private var instrumentSummary: some View {
         HStack(spacing: 10) {
-            identity
+            identity.fixedSize()
             quote
                 .layoutPriority(1)
         }
@@ -69,9 +69,6 @@ struct RadarChartHeader: View {
 
     private var chartControls: some View {
         HStack(spacing: 12) {
-            if focusAvailable {
-                RadarFocusButton(showingFocus: $showingSignalFocus)
-            }
             if hasTrades {
                 TrendsActionButton(title: "Trades", systemImage: "point.topleft.down.curvedto.point.bottomright.up",
                                    glass: true,
@@ -79,7 +76,8 @@ struct RadarChartHeader: View {
                     .accessibilityLabel("Show imported trades on the chart")
                     .accessibilityValue(showingTrades ? "On" : "Off")
             }
-            Spacer(minLength: 0)
+            RadarFocusButton(showingFocus: $showingSignalFocus, available: focusAvailable)
+                .padding(.trailing, 12)
             Text("Range:").font(.body).foregroundStyle(ink.secondary)
             Menu {
                 ForEach(RadarChartRange.allCases) { option in
@@ -202,12 +200,19 @@ enum RadarChartTimestamp {
 
 struct RadarFocusButton: View {
     @Binding var showingFocus: Bool
+    let available: Bool
+
+    private var showHistory: Bool { !available || showingFocus }
 
     var body: some View {
-        TrendsActionButton(title: showingFocus ? "Full history" : "Signal focus",
-                           systemImage: showingFocus ? "chart.xyaxis.line" : "scope",
+        TrendsActionButton(title: showHistory ? "Full history" : "Signal focus",
+                           systemImage: showHistory ? "chart.xyaxis.line" : "scope",
                            glass: true, tint: .blue) {
             showingFocus.toggle()
         }
+        .fixedSize()
+        .disabled(!available)
+        .help(available ? (showingFocus ? "Show the entire selected period" : "Zoom in on the signal")
+                        : "No separate signal interval is available for this period.")
     }
 }

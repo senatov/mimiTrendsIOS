@@ -12,7 +12,7 @@ The repository, Xcode project, run scheme, and native app are named `mimiTrends-
 
 The window title shows the app version, local build date, and compiling Mac's Computer Name. Xcode records the latter two in the app bundle during every build; the date and workstation are visible to anyone who receives that build. The Mac toolbar keeps a compact app/version badge and separate live Memory and Threads badges with bounded history graphs; sampling pauses when the scene is inactive. Hover over the app badge for the complete build title and over Memory for its compressed-memory detail.
 
-The chart header stays on one line, scrolls horizontally when space is limited and groups instrument details on the left, view actions near the center and the period selector at the right edge. Import CSV files in Settings. Chart actions share a common size. Radar selection, chart changes and the workspace switcher respect Reduce Motion.
+The chart header stays on one line, scrolls horizontally when space is limited and groups instrument details on the left, with view actions next to the period selector at the right edge. Import CSV files in Settings. Chart actions share a common size. Radar selection, chart changes and the workspace switcher respect Reduce Motion.
 
 In **Settings → Color Table**, adjust the panel border, the grid for each table and the selected row border independently. The **Share price** color applies to the price column and chart prices. The price column reserves a second line for the quote source and age so that quote updates do not move adjacent rows. The preview uses the live Radar font, selected fill and outline. Chart labels share the rise, fall, secondary text and action colors with Radar. Chart status and amber labels have separate controls.
 
@@ -162,7 +162,7 @@ Progress and completion gates are tracked in [the porting plan](Docs/PortingPlan
 
 Scanning runs only while the app is active. No account-backed trade feed or subscription is started.
 
-The chart header separates company identity, ticker, currency, price and data status. The Trades period shows the recent imported holding window with a short time margin instead of applying the rolling 1D cutoff. The Trades overlay toggle appears only for positions overlapping the displayed bars. Signal focus and Full history alternate only when switching changes the displayed interval. Historical candle backfill includes available pre/post-market observations to cover broker execution times; the normal market scanner still requests regular-session candles.
+The chart header separates company identity, ticker, currency, price and data status. The Trades period shows the recent imported holding window with a short time margin instead of applying the rolling 1D cutoff. The Trades overlay toggle appears only for positions overlapping the displayed bars. Signal focus and Full history share a button beside Range. Full history stays visible but disabled when there is no distinct signal interval. Historical candle backfill includes available pre/post-market observations to cover broker execution times; the normal market scanner still requests regular-session candles.
 
 The 1W and 1Y chart ranges fetch Yahoo daily candles (up to two years for EMA warm-up) when Yahoo market data is enabled. They do not depend on the short-lived local minute-bar cache; when Yahoo is disabled or daily history is unavailable, the chart shows an unavailable-data message instead of presenting a partial local history as a full week or year.
 
