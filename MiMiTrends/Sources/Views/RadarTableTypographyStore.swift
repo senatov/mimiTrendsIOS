@@ -24,6 +24,21 @@ final class RadarTableTypographyStore {
         size = storedSize == 0 ? Self.defaultSize : min(20, max(10, storedSize))
     }
 
+    private var usesSystemDefaults: Bool {
+        fontName == Self.defaultFontName && size == Self.defaultSize
+    }
+
+    var signalFont: Font { usesSystemDefaults ? .body : font }
+
+    var signalSize: Double {
+        guard usesSystemDefaults else { return size }
+        #if os(macOS)
+        return NSFont.preferredFont(forTextStyle: .body).pointSize
+        #else
+        return UIFont.preferredFont(forTextStyle: .body).pointSize
+        #endif
+    }
+
     var font: Font {
         font(size: size)
     }

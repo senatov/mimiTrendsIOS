@@ -153,7 +153,7 @@ struct RadarSignalList: View {
                     ScrollViewReader { proxy in
                         ScrollView {
                             LazyVStack(spacing: 0) {
-                                ForEach(items) { item in
+                                ForEach(items.enumerated(), id: \.element.id) { index, item in
                                     RadarSignalRow(
                                         signal: item.signal,
                                         companyName: companyDisplayName(for: item.signal.symbol),
@@ -165,6 +165,7 @@ struct RadarSignalList: View {
                                         displayCurrency: displayCurrency,
                                         compact: compact,
                                         isSelected: isSelected(item.signal),
+                                        alternate: !index.isMultiple(of: 2),
                                         widths: widths,
                                         onHide: onHide,
                                         onSelect: {
@@ -180,6 +181,7 @@ struct RadarSignalList: View {
                             }
                         }
                         .focusable()
+                        .focusEffectDisabled()
                         .focused($listFocused)
                         .onKeyPress(keys: [.upArrow, .downArrow], phases: [.down, .repeat]) { key in
                             guard key.modifiers.intersection([.command, .control, .option, .shift]).isEmpty,
@@ -217,7 +219,7 @@ struct RadarSignalList: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .font(tableTypography.font(size: tableTypography.size))
+        .font(tableTypography.signalFont)
         .foregroundStyle(tableColor(.signalHeaderText))
         .padding(.leading, 8)
         .padding(.trailing, 8 + scrollbarGutter)
@@ -293,10 +295,8 @@ struct RadarSignalList: View {
             Button { toggleSort(column) } label: {
                 Image(systemName: sortColumn == column ? (ascending ? "chevron.up" : "chevron.down") : "arrow.up.arrow.down")
                     .font(.system(size: sortColumn == column ? 9 : 8, weight: .semibold))
-                    .foregroundStyle(sortColumn == column ? Color.white : tableColor(.signalHeaderText))
+                    .foregroundStyle(sortColumn == column ? Color.primary : .secondary)
                     .frame(width: 18, height: 18)
-                    .background(sortColumn == column ? tableColor(.signalActionAccent) : tableColor(.signalHeaderFill).opacity(0.72), in: Circle())
-                    .overlay { Circle().strokeBorder(tableColor(.signalHeaderText).opacity(sortColumn == column ? 0.28 : 0.32), lineWidth: 0.7) }
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -338,7 +338,7 @@ struct RadarSignalList: View {
         let contentWidths = RadarSignalColumnWidths.contentWidths(
             signals: signals, companyNames: names, currencyRates: currencyRates,
             displayCurrency: displayCurrency,
-            fontSize: tableTypography.size
+            fontSize: tableTypography.signalSize
         )
         setWidth(contentWidths[column] ?? column.minimumWidth, for: column)
     }
@@ -351,14 +351,14 @@ struct RadarSignalList: View {
             displayCurrency: displayCurrency,
             availableWidth: availableWidth,
             overrides: columnWidthOverrides,
-            fontSize: tableTypography.size
+            fontSize: tableTypography.signalSize
         )
     }
 
     private var tableSeparator: some View {
         Rectangle()
             .fill(tableColor(.signalGrid))
-            .frame(height: 1)
+            .frame(height: 0.5)
             .accessibilityHidden(true)
     }
 

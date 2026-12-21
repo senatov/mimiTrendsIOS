@@ -90,7 +90,20 @@ enum RadarTableColorRole: String, CaseIterable, Identifiable {
     }
 
     func defaultColor(dark: Bool) -> Color {
-        RadarColorHex.color(dark ? defaultHexDark : defaultHexLight)!
+        switch self {
+        case .signalTableFill, .signalRowFill:
+            #if os(macOS)
+            Color(nsColor: .textBackgroundColor)
+            #else
+            Color(uiColor: .systemBackground)
+            #endif
+        case .signalHeaderFill: Color.primary.opacity(0.055)
+        case .signalHeaderText, .signalBodyText: .primary
+        case .signalMutedText: .secondary
+        case .signalGrid: Color.primary.opacity(0.11)
+        case .selectedRow: Color.accentColor.opacity(0.08)
+        default: RadarColorHex.color(dark ? defaultHexDark : defaultHexLight)!
+        }
     }
 }
 

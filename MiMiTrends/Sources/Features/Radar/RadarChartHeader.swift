@@ -22,7 +22,7 @@ struct RadarChartHeader: View {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 16) {
                     instrumentSummary(compact: false)
-                        .fixedSize(horizontal: true, vertical: false)
+                        .frame(width: 580, alignment: .leading)
                     chartControls(showTitles: true)
                     Spacer(minLength: 0)
                 }
@@ -66,6 +66,7 @@ struct RadarChartHeader: View {
         HStack(spacing: compact ? 8 : 12) {
             identity(compact: compact)
             quote(compact: compact)
+                .layoutPriority(1)
         }
         .lineLimit(1)
     }
@@ -113,13 +114,14 @@ struct RadarChartHeader: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Chart period")
             .accessibilityValue(range.title)
-            if hasTrades {
-                TrendsActionButton(title: "Trades", systemImage: "point.topleft.down.curvedto.point.bottomright.up",
-                                   showsTitle: showTitles, glass: true,
-                                   tint: showingTrades ? .orange : .blue) { showingTrades.toggle() }
-                    .accessibilityLabel("Show imported trades on the chart")
-                    .accessibilityValue(showingTrades ? "On" : "Off")
-            }
+            TrendsActionButton(title: "Trades", systemImage: "point.topleft.down.curvedto.point.bottomright.up",
+                               showsTitle: showTitles, glass: true,
+                               tint: showingTrades ? .orange : .blue) { showingTrades.toggle() }
+                .accessibilityLabel("Show imported trades on the chart")
+                .accessibilityValue(showingTrades ? "On" : "Off")
+                .disabled(!hasTrades)
+                .opacity(hasTrades ? 1 : 0)
+                .accessibilityHidden(!hasTrades)
             TradeImportAction(title: "Import trades", showsTitle: showTitles, glass: true, onImport: onImport)
         }
         .lineLimit(1)
@@ -140,7 +142,7 @@ struct RadarChartHeader: View {
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                     .truncationMode(.tail)
-                    .layoutPriority(1)
+                    .layoutPriority(-1)
                 HStack(spacing: 8) {
                     Text(symbol).font(.system(.caption, design: .monospaced).weight(.medium))
                         .foregroundStyle(.indigo)

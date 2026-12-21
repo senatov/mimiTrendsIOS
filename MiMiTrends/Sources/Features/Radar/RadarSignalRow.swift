@@ -16,6 +16,7 @@ struct RadarSignalRow: View {
     let displayCurrency: String
     let compact: Bool
     let isSelected: Bool
+    let alternate: Bool
     let widths: RadarSignalColumnWidths
     let onHide: (ScanResult) -> Void
     let onSelect: () -> Void
@@ -111,7 +112,6 @@ struct RadarSignalRow: View {
             .padding(.leading, 6)
             .padding(.trailing, 16)
             .frame(width: widths.event)
-            .background(isWatch ? Color.blue.opacity(colorScheme == .dark ? 0.22 : 0.11) : .clear)
             movement
                 .padding(.horizontal, 6)
                 .frame(width: widths.movement, alignment: .trailing)
@@ -125,7 +125,7 @@ struct RadarSignalRow: View {
                 .padding(.horizontal, 6)
                 .frame(width: widths.age, alignment: .trailing)
         }
-        .font(tableTypography.font(size: tableTypography.size))
+        .font(tableTypography.signalFont)
     }
 
     @ViewBuilder private var dailyChanges: some View {
@@ -137,7 +137,7 @@ struct RadarSignalRow: View {
     private var companyIdentity: some View {
         HStack(spacing: 5) {
             RadarCompanyMark(metadata: companyMetadata, name: companyName, showsPlaceholder: true)
-            Text(companyName).font(.body).lineLimit(1)
+            Text(companyName).font(tableTypography.signalFont).lineLimit(1)
             if let flag = RadarCompanyMetadata.flag(for: RadarCompanyMetadata.listingCountry(for: signal.symbol)) {
                 Text(flag).accessibilityLabel("Listing country")
             }
@@ -146,12 +146,12 @@ struct RadarSignalRow: View {
 
     private var eventBadge: some View {
         Text(eventLabel)
-            .font(tableTypography.font(size: max(10, tableTypography.size - 1)))
+            .font(tableTypography.signalFont)
             .foregroundStyle(eventColor)
             .lineLimit(1)
             .padding(.horizontal, 5)
             .padding(.vertical, 2)
-            .background(isWatch ? Color.blue.opacity(0.14) : eventColor.opacity(0.12),
+            .background(eventColor.opacity(0.055),
                         in: RoundedRectangle(cornerRadius: 6))
             .help(isWatch ? "Recent price movement for observation only. Confirmation criteria were not met." : eventExplanation)
     }
@@ -166,7 +166,7 @@ struct RadarSignalRow: View {
 
     private var movement: some View {
         Text(signal.isDisclosure ? "—" : "\(signal.windowChangePercent.formatted(.number.sign(strategy: .always()).precision(.fractionLength(2))))%")
-            .font(tableTypography.font(size: tableTypography.size * 0.86).monospacedDigit())
+            .font(tableTypography.signalFont.monospacedDigit())
             .foregroundStyle(signal.windowChangePercent < 0 ? tableColor(.fall) : tableColor(.rise))
             .lineLimit(1)
             .help(signal.isDisclosure ? "No candle movement for a filing." : "Change over the \(signal.signalWindowLabel) event window, ending \(eventDate.formatted(date: .abbreviated, time: .shortened)).")
@@ -174,7 +174,7 @@ struct RadarSignalRow: View {
 
     private var windowText: some View {
         Text(signal.signalWindowLabel)
-            .font(tableTypography.font(size: tableTypography.size * 0.86).monospacedDigit())
+            .font(tableTypography.signalFont.monospacedDigit())
             .foregroundStyle(tableColor(.signalMutedText))
             .lineLimit(1)
     }
@@ -227,6 +227,7 @@ struct RadarSignalRow: View {
 
     private var backgroundColor: Color {
         if isSelected { return tableColor(.selectedRow) }
+        if alternate && !(isRapidDrop && !isBouncing) && !tableColors.isCustomized(.signalRowFill) { return .primary.opacity(0.035) }
         return tableColor(isRapidDrop && !isBouncing ? .criticalRow : .signalRowFill)
     }
 
@@ -254,7 +255,7 @@ struct RadarSignalRow: View {
                 .help(eventTimes.joined(separator: " · "))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                .font(tableTypography.font(size: tableTypography.size * 0.86).monospacedDigit())
+                .font(tableTypography.signalFont.monospacedDigit())
                 .foregroundStyle(tableColor(.signalMutedText))
         }
     }
