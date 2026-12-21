@@ -114,7 +114,7 @@ private struct RadarChartMenu: ViewModifier {
             if let signal {
                 let title = signal.selected ? "Refresh Radar Chart" : "Show in Radar Chart"
                 Button { signal.command.wrappedValue = .select } label: {
-                    RadarMenuLabel(title, signal.selected ? "arrow.clockwise" : "chart.xyaxis.line", .teal)
+                    RadarMenuLabel(title, signal.selected ? "arrow.clockwise" : "chart.xyaxis.line", .teal, quick: true)
                 }
                 .help(title)
             }
@@ -134,7 +134,7 @@ private struct RadarChartMenu: ViewModifier {
     }
 
     private func copyButton(_ title: String, _ icon: String, _ color: Color, _ value: String) -> some View {
-        Button { Self.copy(value) } label: { RadarMenuLabel(title, icon, color) }
+        Button { Self.copy(value) } label: { RadarMenuLabel(title, icon, color, quick: true) }
             .help(title)
     }
 
@@ -192,26 +192,16 @@ private struct RadarMenuLabel: View {
     let title: String
     let icon: Image
 
-    init(_ title: String, _ symbol: String, _ color: Color) {
+    init(_ title: String, _ symbol: String, _ color: Color, quick: Bool = false) {
         self.title = title
         #if os(macOS)
-        if let source = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) {
-            let ink = NSColor(color)
-            let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { bounds in
-                let scale = 16 / max(source.size.width, source.size.height)
-                let rect = bounds.insetBy(dx: (18 - source.size.width * scale) / 2,
-                                          dy: (18 - source.size.height * scale) / 2)
-                source.draw(in: rect)
-                ink.setFill()
-                bounds.fill(using: .sourceAtop)
-                return true
-            }
-            image.isTemplate = false
+        if let image = RadarMenuArtwork.image(symbol, color: color, quick: quick) {
             icon = Image(nsImage: image)
             return
         }
         #else
-        if let source = UIImage(systemName: symbol) {
+        let configuration = UIImage.SymbolConfiguration(textStyle: .body, scale: quick ? .medium : .small)
+        if let source = UIImage(systemName: symbol, withConfiguration: configuration) {
             icon = Image(uiImage: source.withTintColor(UIColor(color), renderingMode: .alwaysOriginal))
             return
         }
@@ -224,3 +214,43 @@ private struct RadarMenuLabel: View {
             .labelStyle(.titleAndIcon)
     }
 }
+
+#if os(macOS)
+@MainActor
+private enum RadarMenuArtwork {
+    private struct Key: Hashable {
+        let symbol: String
+        let color: Color
+        let quick: Bool
+    }
+
+    private static var cache: [Key: NSImage] = [:]
+
+    static func image(_ symbol: String, color: Color, quick: Bool) -> NSImage? {
+        let key = Key(symbol: symbol, color: color, quick: quick)
+        if let image = cache[key] { return image }
+        guard let source = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) else { return nil }
+        let configuration = NSImage.SymbolConfiguration(pointSize: quick ? 16 : 13, weight: quick ? .light : .semibold)
+        let glyph = source.withSymbolConfiguration(configuration) ?? source
+        let ink = NSColor(color)
+        // Resolve colors when AppKit draws the menu so cached symbols follow appearance changes.
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { bounds in
+            let limit: CGFloat = quick ? 14 : 18
+            let scale = min(1, limit / max(glyph.size.width, glyph.size.height))
+            let rect = bounds.insetBy(dx: (bounds.width - glyph.size.width * scale) / 2,
+                                      dy: (bounds.height - glyph.size.height * scale) / 2)
+            let dark = NSAppearance.currentDrawing().bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            let rgb = ink.usingColorSpace(.sRGB) ?? ink
+            let contrast = rgb.blended(withFraction: dark ? 0.30 : 0.24, of: dark ? .white : .black) ?? rgb
+            let tint = quick ? contrast.blended(withFraction: 0.34, of: dark ? .lightGray : .darkGray) : nil
+            glyph.draw(in: rect)
+            (tint ?? contrast).setFill()
+            bounds.fill(using: .sourceAtop)
+            return true
+        }
+        image.isTemplate = false
+        cache[key] = image
+        return image
+    }
+}
+#endif
