@@ -75,7 +75,6 @@
 		54F18505A768F6163DAE28BA /* RadarCandidateStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F614C6866A30975565318C0D /* RadarCandidateStoreTests.swift */; };
 		54FCCC9F3B518FB14B5151DE /* YahooCandleSignalPipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = A74285180070AF995CB5FEE3 /* YahooCandleSignalPipeline.swift */; };
 		5556BEF27F928909A12797F5 /* ControlAppearanceSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C36A099FF21160485E1E3753 /* ControlAppearanceSettingsView.swift */; };
-		9BD040AE11CD4EFD9B71BF40 /* ResourceSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90A5B50D659747C8A884561D /* ResourceSettingsView.swift */; };
 		578C4270F7C7570E25DDC065 /* AppDataDirectory.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3C4DD92E26DC3BC1C9FB645 /* AppDataDirectory.swift */; };
 		57A571C0E8463F1C5450D3D9 /* RadarCoverageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 916C77192FB721C92825AF27 /* RadarCoverageView.swift */; };
 		5A0171F5A350156537C276E2 /* WallstreetOnlineQuoteSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0D5D50A3021AA14990B75EF /* WallstreetOnlineQuoteSource.swift */; };
@@ -155,7 +154,6 @@
 		BF9EB8D33A28DB35136E0591 /* MacReleaseStartupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1932F5C704393F78FF985097 /* MacReleaseStartupView.swift */; };
 		BFCAD7418B5EAF9A668F6315 /* LSQuoteCursorOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0593535ADC56D51110FC38C7 /* LSQuoteCursorOverlay.swift */; };
 		C02CCA55CA6466C3CEEC0CE3 /* DiscoveryRankingPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5A77B0ED8931A451EB4AA09 /* DiscoveryRankingPage.swift */; };
-		C21BD48FA3A9BD875D3D0368 /* RadarResourceFooter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A9D629ECCB3C023D89194F6 /* RadarResourceFooter.swift */; };
 		C3552F3626AC4C877B05D3EB /* RadarDailyChangesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22941B245EE82BF36C7A8777 /* RadarDailyChangesView.swift */; };
 		C4F7A2E3A430877B71487DF3 /* WallstreetRankingPageSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = F74DFA1272B8D2BF7A4A4901 /* WallstreetRankingPageSource.swift */; };
 		C602EFEB172CEB99BBF83DC1 /* MarketQuoteStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA861D47A0E6F330BDC42DBC /* MarketQuoteStore.swift */; };
@@ -171,6 +169,7 @@
 		D70AF81D610FA33CCCA6E2EC /* DisplayCurrencyService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEFE17A346A28DCD26945382 /* DisplayCurrencyService.swift */; };
 		D9D087CB14C2AF2325052412 /* RadarSearchKeywordTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69643EB0435692625D61DB01 /* RadarSearchKeywordTests.swift */; };
 		DA23091647B4E2A94A9A5C90 /* RadarChartTimeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B1C89214D498ABDB95C8460 /* RadarChartTimeline.swift */; };
+		DB569B12F0B80EB9A2F148AE /* RadarResourceFooter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78609A94A423EE2BA372DCA6 /* RadarResourceFooter.swift */; };
 		DC1BBE8191421DA3BDED50CD /* ControlAppearanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 972BE43E8B77C4F879A008D9 /* ControlAppearanceTests.swift */; };
 		DD1BA0619D0EAAEF961EF65D /* MarketProviderLifecycle.swift in Sources */ = {isa = PBXBuildFile; fileRef = F982840CF449127BFE47F23D /* MarketProviderLifecycle.swift */; };
 		E016AABA0ED533BBA0649DDA /* RadarDailyChanges.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0E494F98A3BFFB2299E4E57 /* RadarDailyChanges.swift */; };
@@ -180,6 +179,7 @@
 		E1F32C47FAE46C3BBEBA6C07 /* ScanResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = A40276ADEA60EC008CF7CDB8 /* ScanResult.swift */; };
 		E22919A3529F0C9385551FEB /* RadarSelectedCandleHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = E04FEC3D81CA834EA0D897C8 /* RadarSelectedCandleHistory.swift */; };
 		E2D61BFCDEF3AD2FDA077055 /* MarketQuoteStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43BC5153BBD2D84EDC0237EC /* MarketQuoteStoreTests.swift */; };
+		E3C696FB8BC9C33796E6C13B /* ResourceSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18255AB8BA2A45330BB2CBD6 /* ResourceSettingsView.swift */; };
 		E55CD1974C966F6CEC9BB616 /* AppIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70D236DEB2F4AC4BC8BE11A2 /* AppIdentity.swift */; };
 		E600D8D5DA566771C38473CC /* MiminaviInfo1Source.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF6B49C19213CF56F13D6861 /* MiminaviInfo1Source.swift */; };
 		E74345C487DD06E028157433 /* RadarTradeBarBackfill.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FA33300FE15147112F990FA /* RadarTradeBarBackfill.swift */; };
@@ -237,8 +237,8 @@
 		14AC5179E3180B2FD43113A1 /* MarketRadarScannerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketRadarScannerTests.swift; sourceTree = "<group>"; };
 		1514A7D5BFA91403853DE7E1 /* RadarChartTradeCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarChartTradeCard.swift; sourceTree = "<group>"; };
 		17BA9EF663371153E075CCA3 /* MarketBarStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketBarStore.swift; sourceTree = "<group>"; };
+		18255AB8BA2A45330BB2CBD6 /* ResourceSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResourceSettingsView.swift; sourceTree = "<group>"; };
 		1932F5C704393F78FF985097 /* MacReleaseStartupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacReleaseStartupView.swift; sourceTree = "<group>"; };
-		1A9D629ECCB3C023D89194F6 /* RadarResourceFooter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarResourceFooter.swift; sourceTree = "<group>"; };
 		1AB1C9B19F9396B5ADD18797 /* DiscoverySnapshotStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoverySnapshotStore.swift; sourceTree = "<group>"; };
 		1B1C89214D498ABDB95C8460 /* RadarChartTimeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarChartTimeline.swift; sourceTree = "<group>"; };
 		1B6BAC811ECF367DA113C1F6 /* RadarScanPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarScanPreferences.swift; sourceTree = "<group>"; };
@@ -310,6 +310,7 @@
 		7655A3A4106AE1F48C500EA6 /* RadarScanPreferencesStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarScanPreferencesStore.swift; sourceTree = "<group>"; };
 		76B17E8B59F439734CA67697 /* WallstreetRankingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WallstreetRankingTests.swift; sourceTree = "<group>"; };
 		77C0F103FD5CC7F11981916F /* MinuteBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MinuteBar.swift; sourceTree = "<group>"; };
+		78609A94A423EE2BA372DCA6 /* RadarResourceFooter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarResourceFooter.swift; sourceTree = "<group>"; };
 		7A1562AE82C112C8F46CFD3F /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		7A48D685218E9C5A1961B485 /* TradingViewVolatilitySourceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TradingViewVolatilitySourceTests.swift; sourceTree = "<group>"; };
 		7AC0207E808D3B3D6DB152DB /* SustainedMoveDetectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SustainedMoveDetectorTests.swift; sourceTree = "<group>"; };
@@ -369,7 +370,6 @@
 		C27CE5296E45D2A7374F6FA2 /* ScannerSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScannerSettingsView.swift; sourceTree = "<group>"; };
 		C31B280E8FA9DB0623EFBA3B /* DiscoveryCandidateSelector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoveryCandidateSelector.swift; sourceTree = "<group>"; };
 		C36A099FF21160485E1E3753 /* ControlAppearanceSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlAppearanceSettingsView.swift; sourceTree = "<group>"; };
-		90A5B50D659747C8A884561D /* ResourceSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResourceSettingsView.swift; sourceTree = "<group>"; };
 		C3849DCE8EE8922FD0224E79 /* RadarSignalSelectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarSignalSelectionTests.swift; sourceTree = "<group>"; };
 		C5205E4093E24CFD92C9F019 /* RadarChartHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarChartHeader.swift; sourceTree = "<group>"; };
 		C8297E436B9CE9006BD4AFA1 /* RadarSignalColumns.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarSignalColumns.swift; sourceTree = "<group>"; };
@@ -498,11 +498,11 @@
 			children = (
 				D43016F584E13231D8B6D972 /* AppearanceSettingsView.swift */,
 				C36A099FF21160485E1E3753 /* ControlAppearanceSettingsView.swift */,
-				90A5B50D659747C8A884561D /* ResourceSettingsView.swift */,
 				4E50A443FA1C1379C2394D87 /* CredentialEditor.swift */,
 				FBE39A0F39A35BB3593B6E4F /* CurrencySettingsView.swift */,
 				3E0553290B6A625B69D74DCF /* ProviderSettingsPanel.swift */,
 				5E38BCFD81AAF82949FAA498 /* RadarScanSettingsView.swift */,
+				18255AB8BA2A45330BB2CBD6 /* ResourceSettingsView.swift */,
 				FFBC942EBE2434C48F80FB16 /* ScalableCLISettings.swift */,
 				C27CE5296E45D2A7374F6FA2 /* ScannerSettingsView.swift */,
 				761E107AE9C658936FA63647 /* SecretEntryField.swift */,
@@ -525,11 +525,11 @@
 				1EA765CB226C1925F760A165 /* ContentView.swift */,
 				35C2E8B4DD20C94DB4457374 /* HeaderBadgeSurface.swift */,
 				A06B6AB0F726BA83574BB6C3 /* HeaderBuildBadge.swift */,
-				1A9D629ECCB3C023D89194F6 /* RadarResourceFooter.swift */,
 				37E278BAC8BF8FC5AAC3E0D9 /* LocalAccountInstanceGuard.swift */,
 				1932F5C704393F78FF985097 /* MacReleaseStartupView.swift */,
 				F6C749680DE8767BA8EF22DE /* MiMiTrendsApp.swift */,
 				D7671DCF33CA2B36A1FFA0C9 /* ProcessResourceSampler.swift */,
+				78609A94A423EE2BA372DCA6 /* RadarResourceFooter.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -941,7 +941,6 @@
 				3F123A0039415D91512F590D /* ContentView.swift in Sources */,
 				A149A74A65D897BE5B0B4C0F /* ControlAppearance.swift in Sources */,
 				5556BEF27F928909A12797F5 /* ControlAppearanceSettingsView.swift in Sources */,
-				9BD040AE11CD4EFD9B71BF40 /* ResourceSettingsView.swift in Sources */,
 				8446D29D4211BEE41824BDD3 /* CredentialEditor.swift in Sources */,
 				33D5B87FC691CC6A3724127C /* CurrencySettingsView.swift in Sources */,
 				78BEB225C225F32BAE8B56A3 /* DirectionalChange.swift in Sources */,
@@ -958,7 +957,6 @@
 				BAB88DECC011C2542A89E2F4 /* EIXInstrumentSource.swift in Sources */,
 				F3A1A1BA90D3357E9E9E98BB /* HeaderBadgeSurface.swift in Sources */,
 				CEC005ADCE1D13DA8216CFFD /* HeaderBuildBadge.swift in Sources */,
-				C21BD48FA3A9BD875D3D0368 /* RadarResourceFooter.swift in Sources */,
 				EEABD6D1F5BD10D0118B886B /* LSCandidatePool.swift in Sources */,
 				20713B3C4B9A4115363778DF /* LSChartInstrumentResolver.swift in Sources */,
 				BFCAD7418B5EAF9A668F6315 /* LSQuoteCursorOverlay.swift in Sources */,
@@ -1022,6 +1020,7 @@
 				301333BB18B7BB3B4FF15D6D /* RadarPaneLayout.swift in Sources */,
 				0C32A626056CACCB0E94DBB5 /* RadarPriorityDiscovery.swift in Sources */,
 				1BCB5DE0C03C16933D9CD672 /* RadarProviderLifecycle.swift in Sources */,
+				DB569B12F0B80EB9A2F148AE /* RadarResourceFooter.swift in Sources */,
 				955225D477620A5F1DE798C9 /* RadarScalableQuote.swift in Sources */,
 				43BA2597C7C5E9288C0FEE11 /* RadarScanPool.swift in Sources */,
 				CC4BE967CF32F798C131DEF4 /* RadarScanPreferences.swift in Sources */,
@@ -1049,6 +1048,7 @@
 				8A32C3D5EE9D0C6051E8A84E /* RapidCrashDetector.swift in Sources */,
 				FEF8C8CD52FF04FF8EBDAAEC /* RapidRiseDetector.swift in Sources */,
 				63CCFD98B74866A8A0FFE2AB /* RecentCoverageClient.swift in Sources */,
+				E3C696FB8BC9C33796E6C13B /* ResourceSettingsView.swift in Sources */,
 				CE6CE46CF58E2947F5C9CDF8 /* ScalableCLI.swift in Sources */,
 				4D4220634BC8B4FB6ECD898A /* ScalableCLISettings.swift in Sources */,
 				1169256C25EF48B8DBC7AF38 /* ScalableCSVImporter.swift in Sources */,
@@ -1181,7 +1181,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 82;
+				CURRENT_PROJECT_VERSION = 83;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = G2V9T9AD95;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -1197,7 +1197,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 0.0.8.2;
+				MARKETING_VERSION = 0.0.8.3;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = org.senatov.mimitrends.apple;
@@ -1300,7 +1300,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 82;
+				CURRENT_PROJECT_VERSION = 83;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = G2V9T9AD95;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -1322,7 +1322,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 0.0.8.2;
+				MARKETING_VERSION = 0.0.8.3;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
