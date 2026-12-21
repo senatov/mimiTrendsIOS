@@ -6,6 +6,9 @@ struct LSQuoteHistoryChart: View {
     @Environment(RadarTableColorStore.self) private var palette: RadarTableColorStore?
     private var ink: RadarTextPalette { RadarTextPalette(dark: scheme == .dark, colors: palette) }
 
+    #if os(macOS)
+    @ResourcePreferences private var resources
+    #endif
     let symbol: String
     let ticker: String
     let companyName: String
@@ -104,8 +107,8 @@ struct LSQuoteHistoryChart: View {
             GeometryReader { geometry in
                 ScrollView {
                     VStack(spacing: 8) {
-                        content.frame(minHeight: max(0, geometry.size.height - RadarResourceFooter.reservedHeight), alignment: .top)
-                        RadarResourceFooter()
+                        content.frame(minHeight: max(0, geometry.size.height - resources.reservedHeight), alignment: .top)
+                        if resources.visible { RadarResourceFooter(options: resources) }
                     }
                 }
             }

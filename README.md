@@ -18,7 +18,7 @@ The chart header stays on one line, scrolls horizontally when space is limited a
 
 In **Settings → Color Table**, adjust the panel border, the grid for each table and the selected row border independently. The **Share price** color applies to the price column and chart prices. The price column reserves a second line for the quote source and age so that quote updates do not move adjacent rows. The preview uses the live Radar font, selected fill and outline. Chart labels share the rise, fall, secondary text and action colors with Radar. Chart status and amber labels have separate controls.
 
-Settings includes Scanner, Rapid moves, Market data providers, Appearance, and Color Table. Radar scans fresh Yahoo minute candles with optional volume. It does not require a provider account. The selected symbol, chart range, Settings section, appearance, and Radar panel sizes survive relaunches.
+Settings includes Scanner, Rapid moves, Chart links, Market data providers, Currency, Appearance, and Color Table. On macOS, **Memory and Threads** lets you show or hide each Radar indicator, choose a sampling interval from 0.5 to 12 seconds, and preview graph, line, value and caption colors and text sizes. Defaults are 5 seconds for memory and 10 seconds for threads. Restoring one card leaves the other unchanged. Radar scans fresh Yahoo minute candles with optional volume. It does not require a provider account. The selected symbol, chart range, Settings section, appearance, and Radar panel sizes survive relaunches.
 
 ## Current scope
 

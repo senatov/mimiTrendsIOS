@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct RadarChartPreview: View {
+    #if os(macOS)
+    @ResourcePreferences private var resources
+    #endif
     let symbol: String
     let companyName: String
     let companyMetadata: RadarCompanyMetadata?
@@ -67,10 +70,10 @@ struct RadarChartPreview: View {
             ScrollView {
                 #if os(macOS)
                 VStack(spacing: 8) {
-                    let chartHeight = max(0, geometry.size.height - RadarResourceFooter.reservedHeight)
+                    let chartHeight = max(0, geometry.size.height - resources.reservedHeight)
                     chartContent(availableHeight: chartHeight)
                         .frame(minHeight: chartHeight, alignment: .top)
-                    RadarResourceFooter()
+                    if resources.visible { RadarResourceFooter(options: resources) }
                 }
                 .frame(width: max(0, geometry.size.width))
                 #else

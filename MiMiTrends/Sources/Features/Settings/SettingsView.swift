@@ -48,6 +48,9 @@ struct SettingsView: View {
                 AppearanceSettingsView()
             case .tableColors:
                 TableColorSettingsView()
+            #if os(macOS)
+            case .resources: ResourceSettingsView()
+            #endif
             }
         }
         .navigationSplitViewStyle(.balanced)
@@ -56,6 +59,10 @@ struct SettingsView: View {
 
 private enum SettingsSection: String, CaseIterable, Identifiable {
     case scanner, rapidMoves, chartLinks, providers, currency, appearance, tableColors
+
+    #if os(macOS)
+    case resources
+    #endif
 
     var id: String { rawValue }
 
@@ -68,6 +75,9 @@ private enum SettingsSection: String, CaseIterable, Identifiable {
         case .currency: "Currency"
         case .appearance: "Appearance"
         case .tableColors: "Color Table"
+        #if os(macOS)
+        case .resources: "Memory and Threads"
+        #endif
         }
     }
 
@@ -80,6 +90,9 @@ private enum SettingsSection: String, CaseIterable, Identifiable {
         case .currency: "eurosign.circle"
         case .appearance: "paintpalette"
         case .tableColors: "tablecells"
+        #if os(macOS)
+        case .resources: "gauge.with.dots.needle.67percent"
+        #endif
         }
     }
 }

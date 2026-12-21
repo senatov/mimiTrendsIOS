@@ -2,39 +2,8 @@
 import SwiftUI
 
 // Card geometry and chart drawing adapted from MiMiNavigator.
-@MainActor
-@Observable
-final class RadarResourceHistory {
-    private(set) var memory: [MemoryGraphSample] = []
-    private(set) var threads: [ThreadGraphSample] = []
-    private(set) var footprint = "— MB"
-    private(set) var compressed = "0 MB"
-    private(set) var count = "—"
-
-    func record(_ sample: ProcessResourceSample, sampleThreads: Bool, delayed: Bool) {
-        if sample.footprintBytes > 0 {
-            let bytes = min(sample.compressedBytes, sample.footprintBytes)
-            footprint = label(sample.footprintBytes)
-            compressed = label(bytes)
-            memory.append(MemoryGraphSample(footprint: Double(sample.footprintBytes) / 1_048_576,
-                                            compressed: Double(bytes) / 1_048_576))
-            if memory.count > ResourceChartScale.capacity { memory.removeFirst() }
-        }
-        if sampleThreads && sample.threadCount > 0 {
-            count = String(sample.threadCount)
-            threads.append(ThreadGraphSample(count: Double(sample.threadCount), wasDelayed: delayed))
-            if threads.count > ResourceChartScale.capacity { threads.removeFirst() }
-        }
-    }
-
-    private func label(_ bytes: UInt64) -> String {
-        if bytes > 0 && bytes < 1_048_576 { return "\((bytes + 1023) / 1024) KB" }
-        return "\((bytes + 524_288) / 1_048_576) MB"
-    }
-}
-
 struct RadarResourceFooter: View {
-    static let reservedHeight: CGFloat = 54 + 8
+    var options = ResourceOptions()
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(RadarResourceHistory.self) private var history
@@ -45,54 +14,59 @@ struct RadarResourceFooter: View {
             cards(compact: false)
             cards(compact: true)
         }
-        .task(id: scenePhase) {
-            guard scenePhase == .active else { return }
-            var sampleThreads = true
-            var delayed = false
-            while !Task.isCancelled {
-                let (sample, capturedAt) = await Task.detached(priority: .utility) {
-                    let sample = ProcessResourceSampler.capture()
-                    return (sample, ContinuousClock.now)
-                }.value
-                guard !Task.isCancelled else { return }
-                delayed = delayed || capturedAt.duration(to: .now) > .milliseconds(500)
-                history.record(sample, sampleThreads: sampleThreads, delayed: delayed)
-                if sampleThreads { delayed = false }
-                sampleThreads.toggle()
-                try? await Task.sleep(for: .seconds(5))
-            }
+        .task(id: memoryInterval) { await sample(every: memoryInterval, threads: false) }
+        .task(id: threadInterval) { await sample(every: threadInterval, threads: true) }
+    }
+
+    private var memoryInterval: Double? { scenePhase == .active ? options.memory.samplingInterval : nil }
+    private var threadInterval: Double? { scenePhase == .active ? options.threads.samplingInterval : nil }
+
+    private func sample(every interval: Double?, threads: Bool) async {
+        guard let interval else { return }
+        while !Task.isCancelled {
+            let (sample, capturedAt) = await Task.detached(priority: .utility) {
+                let sample = threads ? ProcessResourceSampler.threads() : ProcessResourceSampler.memory()
+                return (sample, ContinuousClock.now)
+            }.value
+            guard !Task.isCancelled else { return }
+            history.record(sample, sampleThreads: threads, delayed: capturedAt.duration(to: .now) > .milliseconds(500))
+            try? await Task.sleep(for: .seconds(interval))
         }
     }
 
     private func cards(compact: Bool) -> some View {
         let width: CGFloat = compact ? 126 : 218
-        let blue = ResourceChartDrawing.footprint
-        let purple = ResourceChartDrawing.threads
+        let blue = options.memory.graphColor(ResourceChartDrawing.footprint)
+        let purple = options.threads.graphColor(ResourceChartDrawing.threads)
         let delayed = history.threads.last?.wasDelayed == true
         return HStack(spacing: 9) {
-            ResourceMonitorCard(
-                title: "Memory", value: history.footprint, tint: blue,
-                helpText: "App footprint \(history.footprint), compressed \(history.compressed)",
-                compact: compact, scale: 0...ResourceChartScale.memoryCeiling(history.memory),
-                detail: history.memory.last.map { $0.compressed > 0 } == true ? "↓ \(history.compressed)" : nil,
-                detailTint: ResourceChartDrawing.compressed, showDiagnostics: { details = "Memory" }
-            ) {
-                MemoryResourceChart(samples: history.memory, tint: blue, lineTint: blue)
+            if options.memory.visible {
+                ResourceMonitorCard(
+                    title: "Memory", value: history.footprint, tint: blue, options: options.memory,
+                    helpText: "App footprint \(history.footprint), compressed \(history.compressed)",
+                    compact: compact, scale: 0...ResourceChartScale.memoryCeiling(history.memory),
+                    detail: history.memory.last.map { $0.compressed > 0 } == true ? "↓ \(history.compressed)" : nil,
+                    detailTint: ResourceChartDrawing.compressed, showDiagnostics: { details = "Memory" }
+                ) {
+                    MemoryResourceChart(samples: history.memory, tint: blue, lineTint: options.memory.lineColor(ResourceChartDrawing.footprint))
+                }
+                .frame(width: width)
+                .popover(isPresented: presented("Memory"), arrowEdge: .bottom) { diagnostics }
             }
-            .frame(width: width)
-            .popover(isPresented: presented("Memory"), arrowEdge: .bottom) { diagnostics }
             Spacer(minLength: 0)
-            ResourceMonitorCard(
-                title: "Threads", value: history.count, tint: purple,
-                helpText: "App threads \(history.count)" + (delayed ? ", delayed sample delivery" : ""),
-                compact: compact, scale: ResourceChartScale.threadBounds(history.threads.map(\.count)),
-                detail: delayed ? "Delay" : nil, detailTint: ResourceChartDrawing.delayed,
-                showDiagnostics: { details = "Threads" }
-            ) {
-                ThreadResourceChart(samples: history.threads, tint: purple, lineTint: purple)
+            if options.threads.visible {
+                ResourceMonitorCard(
+                    title: "Threads", value: history.count, tint: purple, options: options.threads,
+                    helpText: "App threads \(history.count)" + (delayed ? ", delayed sample delivery" : ""),
+                    compact: compact, scale: ResourceChartScale.threadBounds(history.threads.map(\.count)),
+                    detail: delayed ? "Delay" : nil, detailTint: ResourceChartDrawing.delayed,
+                    showDiagnostics: { details = "Threads" }
+                ) {
+                    ThreadResourceChart(samples: history.threads, tint: purple, lineTint: options.threads.lineColor(ResourceChartDrawing.threads))
+                }
+                .frame(width: width)
+                .popover(isPresented: presented("Threads"), arrowEdge: .bottom) { diagnostics }
             }
-            .frame(width: width)
-            .popover(isPresented: presented("Threads"), arrowEdge: .bottom) { diagnostics }
         }
     }
 
@@ -103,10 +77,15 @@ struct RadarResourceFooter: View {
     private var diagnostics: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("App resources").font(.headline)
-            Text("Memory footprint: \(history.footprint)")
-            Text("Compressed: \(history.compressed)")
-            Text("Threads: \(history.count)")
-            Text("Memory every 5 s · Threads every 10 s").foregroundStyle(.secondary)
+            if options.memory.visible {
+                Text("Memory footprint: \(history.footprint)")
+                Text("Compressed: \(history.compressed)")
+                Text("Memory every \(options.memory.interval.formatted()) s").foregroundStyle(.secondary)
+            }
+            if options.threads.visible {
+                Text("Threads: \(history.count)")
+                Text("Threads every \(options.threads.interval.formatted()) s").foregroundStyle(.secondary)
+            }
         }.padding()
     }
 }
@@ -130,24 +109,29 @@ struct ResourceMonitorCard<Chart: View>: View {
     let title: String
     let value: String
     let tint: Color
+    let options: ResourceCardOptions
     let helpText: String
     let compact: Bool
     let scale: ClosedRange<Double>
     var detail: String? = nil
     var detailTint: Color = .secondary
-    let showDiagnostics: () -> Void
+    var showDiagnostics: (() -> Void)? = nil
     @ViewBuilder let chart: () -> Chart
-    private var valueSize: Double { compact ? 20 : 26 }
-    private var captionSize: Double { compact ? 9 : 10 }
+    private var valueSize: Double { Double(options.valueSize) * (compact ? 20.0 / 26 : 1) }
+    private var captionSize: Double { Double(options.captionSize) - (compact ? 1 : 0) }
     // MARK: - Body
     var body: some View {
-        Button(action: showDiagnostics) {
-            cardContent.contentShape(Rectangle())
+        if let showDiagnostics {
+            Button(action: showDiagnostics) {
+                cardContent.contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(helpText + " · Show resource details")
+            .accessibilityLabel("Show resource details for \(title)")
+            .accessibilityValue(value)
+        } else {
+            cardContent.accessibilityLabel("\(title) preview")
         }
-        .buttonStyle(.plain)
-        .help(helpText + " · Show resource details")
-        .accessibilityLabel("Show resource details for \(title)")
-        .accessibilityValue(value)
     }
 
     private var cardContent: some View {
@@ -158,12 +142,12 @@ struct ResourceMonitorCard<Chart: View>: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(title)
                         .font(.system(size: captionSize, weight: .medium))
-                        .foregroundStyle(tint.opacity(0.80))
+                        .foregroundStyle((RadarColorHex.color(options.caption) ?? tint).opacity(0.80))
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text(value)
                             .font(.system(size: valueSize, weight: .light, design: .rounded))
                             .monospacedDigit()
-                            .foregroundStyle(Color.primary.opacity(0.66))
+                            .foregroundStyle((RadarColorHex.color(options.value) ?? Color.primary).opacity(0.66))
                         if let detail {
                             Text(detail)
                                 .font(.system(size: captionSize + (compact ? 0 : 1), weight: .medium))
@@ -187,7 +171,7 @@ struct ResourceMonitorCard<Chart: View>: View {
                     }
                     .font(.system(size: captionSize - 2))
                     .monospacedDigit()
-                    .foregroundStyle(Color.primary.opacity(0.60))
+                    .foregroundStyle((RadarColorHex.color(options.caption) ?? Color.primary).opacity(0.60))
                     .padding(.vertical, 3)
                     .padding(.trailing, 5)
                     .allowsHitTesting(false)
