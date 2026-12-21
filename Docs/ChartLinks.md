@@ -1,15 +1,15 @@
 # Chart links
 
-Right-click a signal on Mac or touch and hold it on iPad. The quick actions at the top open or refresh the chart and copy the ticker, search keyword, or available ISIN.
+Right-click a signal on Mac or touch and hold it on iPad. The quick actions at the top open or refresh the chart and copy the ticker, company name, search keyword, or available ISIN. Candidates also provides the copy actions and chart links.
 
 | Action | Result |
 | --- | --- |
 | Show in Radar Chart | Selects the signal and displays its chart inside Radar. This replaces the old Open Stock command. |
 | Refresh Radar Chart | Requests a refresh for the selected signal. The plot can stay the same when no new bars are available. |
+| News & Rumors | Shows coverage for the selected company. |
 | Open SEC Filing | Opens the purchase report for an insider row. |
 | Remove from Radar | Hides an insider row across refreshes and restarts. A new purchase filing can bring it back. |
-| Open in … | Opens the default external site for the instrument. This action is also available in Candidates. |
-| Other Chart Sites | Opens another site once, keeping the saved default. |
+| Open in … | Choose any of the three sites directly. The starred default appears first. Opening another site keeps the saved default. |
 
 ## Choose a default
 

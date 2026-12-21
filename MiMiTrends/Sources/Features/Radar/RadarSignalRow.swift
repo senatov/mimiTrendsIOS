@@ -1,17 +1,11 @@
 import SwiftUI
-#if os(macOS)
-import AppKit
-#else
-import UIKit
-#endif
 
 struct RadarSignalRow: View {
     @Environment(RadarTableColorStore.self) private var tableColors
     @Environment(RadarTableTypographyStore.self) private var tableTypography
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage("controls.button.iconColor.v1") private var actionIconColor = ""
-    private enum MenuCommand { case select, hide }
-    @State private var menuCommand: MenuCommand?
+    @State private var menuCommand: RadarMenuCommand?
     let signal: ScanResult
     let companyName: String
     let companyMetadata: RadarCompanyMetadata?
@@ -28,11 +22,7 @@ struct RadarSignalRow: View {
     let onShowCoverage: (RadarCoverageRequest) -> Void
 
     var body: some View {
-        // A retained AppKit menu must not own the row or its parent callbacks.
-        let command = $menuCommand
-        let ticker = signal.symbol
-        let name = companyName
-        return Group {
+        Group {
             if compact {
                 compactContent
             } else {
@@ -58,30 +48,15 @@ struct RadarSignalRow: View {
             menuCommand = nil
             switch action {
             case .select: onSelect()
+            case .coverage: onShowCoverage(RadarCoverageRequest(symbol: signal.symbol, companyName: companyName))
             case .hide: onHide(signal)
             }
         }
-        .radarChartMenu(symbol: signal.symbol, isin: instrumentISIN) {
-            ControlGroup {
-                Button(isSelected ? "Refresh Radar Chart" : "Show in Radar Chart",
-                       systemImage: isSelected ? "arrow.clockwise" : "chart.xyaxis.line", action: { command.wrappedValue = .select })
-                Button("Copy Ticker", systemImage: "number") { Self.copy(ticker) }
-                Button("Copy Search Keyword", systemImage: "doc.on.doc") {
-                    Self.copy(RadarSearchKeyword.from(companyName: name, symbol: ticker))
-                }
-                if let instrumentISIN {
-                    Button("Copy ISIN", systemImage: "barcode") { Self.copy(instrumentISIN) }
-                }
-            }
-            .controlGroupStyle(.compactMenu)
-            if let filing = insiderPurchases.first {
-                Divider()
-                Link("Open SEC Filing", destination: filing.documentURL)
-                Button("Remove from Radar", systemImage: "eye.slash", role: .destructive) { command.wrappedValue = .hide }
-            }
-            Divider()
-            Text(eventTiming)
-        }
+        .radarChartMenu(
+            symbol: signal.symbol, isin: instrumentISIN, name: companyName,
+            signal: RadarMenuSignal(command: $menuCommand, selected: isSelected,
+                                    filing: insiderPurchases.first?.documentURL, timing: eventTimes)
+        )
     }
 
     private var compactContent: some View {
@@ -287,7 +262,7 @@ struct RadarSignalRow: View {
             Text(String(format: "%02d:%02d", seconds / 60, seconds % 60))
                 .accessibilityLabel("Event age")
                 .accessibilityValue("\(seconds / 60) minutes, \(seconds % 60) seconds")
-                .help(eventTiming)
+                .help(eventTimes.joined(separator: " · "))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .font(tableTypography.font(size: tableTypography.size * 0.86).monospacedDigit())
@@ -295,12 +270,12 @@ struct RadarSignalRow: View {
         }
     }
 
-    private var eventTiming: String {
+    private var eventTimes: [String] {
         let eventTime = eventDate.formatted(date: .abbreviated, time: .standard)
-        guard signal.scanEvaluatedAtMillis > signal.signalEpochMillis else { return "Event \(eventTime)" }
+        guard signal.scanEvaluatedAtMillis > signal.signalEpochMillis else { return ["Event \(eventTime)"] }
         let evaluationDate = Date(timeIntervalSince1970: Double(signal.scanEvaluatedAtMillis) / 1_000)
         let evaluationTime = evaluationDate.formatted(date: .abbreviated, time: .standard)
-        return "Event \(eventTime) · Evaluated \(evaluationTime)"
+        return ["Event \(eventTime)", "Evaluated \(evaluationTime)"]
     }
 
     private var priceCell: some View {
@@ -309,15 +284,6 @@ struct RadarSignalRow: View {
 
     private func tableColor(_ role: RadarTableColorRole) -> Color {
         tableColors.color(role, dark: colorScheme == .dark)
-    }
-
-    private static func copy(_ value: String) {
-        #if os(macOS)
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(value, forType: .string)
-        #else
-        UIPasteboard.general.string = value
-        #endif
     }
 }
 

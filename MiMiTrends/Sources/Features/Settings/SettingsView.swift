@@ -95,7 +95,7 @@ struct ChartSitePicker: View {
                 }
             }
             .pickerStyle(.menu)
-            Text("Radar and Candidates show this site first in the context menu. Choose Other Chart Sites for a single visit. Lang & Schwarz and Tradegate BSX require an ISIN and may show a different trading venue.")
+            Text("Radar and Candidates list the default site first with a star. Opening another site keeps this preference. Lang & Schwarz and Tradegate BSX require an ISIN and may show a different trading venue.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
         }

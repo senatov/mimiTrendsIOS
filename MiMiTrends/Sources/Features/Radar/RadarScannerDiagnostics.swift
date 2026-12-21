@@ -126,7 +126,7 @@ private struct RadarCandidateRow: View {
         .padding(.vertical, 7)
         .frame(minHeight: rowHeight)
         .contentShape(Rectangle())
-        .radarChartMenu(symbol: candidate.symbol, isin: candidate.isin) {}
+        .radarChartMenu(symbol: candidate.symbol, isin: candidate.isin, name: candidate.name)
     }
 
     private var rowHeight: CGFloat {

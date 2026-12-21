@@ -39,30 +39,57 @@ enum RadarChartProvider: String, CaseIterable, Identifiable {
     }
 }
 
+enum RadarMenuCommand { case select, coverage, hide }
+
+// Keep parent callbacks and full scan results out of retained native menus.
+struct RadarMenuSignal {
+    let command: Binding<RadarMenuCommand?>
+    let selected: Bool
+    let filing: URL?
+    let timing: [String]
+}
+
 extension View {
-    func radarChartMenu<Items: View>(symbol: String, isin: String?, @ViewBuilder items: () -> Items) -> some View {
-        modifier(RadarChartMenu(symbol: symbol, isin: isin, items: items()))
+    func radarChartMenu(symbol: String, isin: String?, name: String, signal: RadarMenuSignal? = nil) -> some View {
+        modifier(RadarChartMenu(symbol: symbol, isin: isin, name: name, signal: signal))
     }
 }
 
-private struct RadarChartMenu<Items: View>: ViewModifier {
+private struct RadarChartMenu: ViewModifier {
     @Environment(\.openURL) private var openURL
     @AppStorage(RadarChartProvider.preferenceKey) private var provider = RadarChartProvider.yahoo
     @State private var opening = false
     @State private var failedProvider: RadarChartProvider?
     let symbol: String
     let isin: String?
-    let items: Items
+    let name: String
+    let signal: RadarMenuSignal?
 
     func body(content: Content) -> some View {
         content
             .contextMenu {
-                items
+                quickActions
                 Divider()
+                if let signal {
+                    Button { signal.command.wrappedValue = .coverage } label: {
+                        RadarMenuLabel("News & Rumors", "newspaper", .blue)
+                    }
+                    if let filing = signal.filing {
+                        Link(destination: filing) { RadarMenuLabel("Open SEC Filing", "doc.text", .orange) }
+                    }
+                    Divider()
+                }
                 chartButton(provider)
-                Menu("Other Chart Sites", systemImage: "globe") {
-                    ForEach(RadarChartProvider.allCases.filter { $0 != provider }) { site in
-                        chartButton(site)
+                ForEach(RadarChartProvider.allCases.filter { $0 != provider }) { site in
+                    chartButton(site)
+                }
+                if let signal {
+                    Divider()
+                    ForEach(signal.timing, id: \.self) { Text($0) }
+                    if signal.filing != nil {
+                        Button(role: .destructive) { signal.command.wrappedValue = .hide } label: {
+                            RadarMenuLabel("Remove from Radar", "eye.slash", .red)
+                        }
                     }
                 }
             }
@@ -82,12 +109,55 @@ private struct RadarChartMenu<Items: View>: ViewModifier {
             }
     }
 
+    private var quickActions: some View {
+        ControlGroup {
+            if let signal {
+                let title = signal.selected ? "Refresh Radar Chart" : "Show in Radar Chart"
+                Button { signal.command.wrappedValue = .select } label: {
+                    RadarMenuLabel(title, signal.selected ? "arrow.clockwise" : "chart.xyaxis.line", .teal)
+                }
+                .help(title)
+            }
+            copyButton("Copy Ticker", "number", .blue, symbol)
+            copyButton("Copy Company Name", "building.2", .indigo, name)
+            copyButton("Copy Search Keyword", "text.magnifyingglass", .purple,
+                       RadarSearchKeyword.from(companyName: name, symbol: symbol))
+            if let isin, !isin.isEmpty {
+                copyButton("Copy ISIN", "barcode", .orange, isin)
+            }
+        }
+        #if os(macOS)
+        .controlGroupStyle(.palette)
+        #else
+        .controlGroupStyle(.compactMenu)
+        #endif
+    }
+
+    private func copyButton(_ title: String, _ icon: String, _ color: Color, _ value: String) -> some View {
+        Button { Self.copy(value) } label: { RadarMenuLabel(title, icon, color) }
+            .help(title)
+    }
+
+    private static func copy(_ value: String) {
+        #if os(macOS)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(value, forType: .string)
+        #else
+        UIPasteboard.general.string = value
+        #endif
+    }
+
     private func chartButton(_ site: RadarChartProvider) -> some View {
         let available = site.isAvailable(symbol: symbol, isin: isin)
         let reason = site == .yahoo ? "unsupported ticker" : "ISIN required"
         let suffix = available ? "" : " (\(reason))"
-        return Button("Open in \(site.rawValue)\(suffix)", systemImage: "arrow.up.right.square") {
-            openChart(site)
+        let color: Color = switch site {
+        case .yahoo: .purple
+        case .langSchwarz: .blue
+        case .tradegate: .green
+        }
+        return Button { openChart(site) } label: {
+            RadarMenuLabel("Open in \(site.rawValue)\(suffix)", site == provider ? "star" : "arrow.up.right.square", color)
         }
         .disabled(opening || !available)
     }
@@ -115,5 +185,42 @@ enum RadarChartLink {
         await withCheckedContinuation { continuation in
             launch { accepted in continuation.resume(returning: accepted) }
         }
+    }
+}
+
+private struct RadarMenuLabel: View {
+    let title: String
+    let icon: Image
+
+    init(_ title: String, _ symbol: String, _ color: Color) {
+        self.title = title
+        #if os(macOS)
+        if let source = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) {
+            let ink = NSColor(color)
+            let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { bounds in
+                let scale = 16 / max(source.size.width, source.size.height)
+                let rect = bounds.insetBy(dx: (18 - source.size.width * scale) / 2,
+                                          dy: (18 - source.size.height * scale) / 2)
+                source.draw(in: rect)
+                ink.setFill()
+                bounds.fill(using: .sourceAtop)
+                return true
+            }
+            image.isTemplate = false
+            icon = Image(nsImage: image)
+            return
+        }
+        #else
+        if let source = UIImage(systemName: symbol) {
+            icon = Image(uiImage: source.withTintColor(UIColor(color), renderingMode: .alwaysOriginal))
+            return
+        }
+        #endif
+        icon = Image(systemName: symbol)
+    }
+
+    var body: some View {
+        Label { Text(title) } icon: { icon.renderingMode(.original) }
+            .labelStyle(.titleAndIcon)
     }
 }
