@@ -237,7 +237,15 @@ struct RadarSignalList: View {
         Label("MARKET RADAR", systemImage: "dot.radiowaves.left.and.right")
             .font(.system(.body, design: .default).weight(.regular))
             .tracking(0.7)
-            .foregroundStyle(.primary)
+            .foregroundStyle(tableColor(.signalHeaderText))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background {
+                Capsule()
+                    .fill(.clear)
+                    .glassEffect(.regular.tint(tableColor(.signalHeaderFill)), in: Capsule())
+                    .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
+            }
     }
 
     private var radarHeading: some View {

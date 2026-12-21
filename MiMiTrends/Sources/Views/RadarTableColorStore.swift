@@ -5,7 +5,7 @@ enum RadarTableColorRole: String, CaseIterable, Identifiable {
     case signalTableFill, signalHeaderFill, signalHeaderText, signalGrid, signalBodyText, signalMutedText, signalRowFill, signalActionAccent
     case sourceTableFill, sourceHeaderFill, sourceHeaderText, sourceGrid, sourceBodyText, sourceMutedText, sourceRowFill, sourceActionAccent
     case headerFill, headerText, grid, bodyText, mutedText
-    case rise, fall, selectedRow, criticalRow, selectedBorder, panelBorder, chartPurple, chartOrange
+    case price, rise, fall, selectedRow, criticalRow, selectedBorder, panelBorder, chartPurple, chartOrange
     case sourceActive, sourceAttention, sourceInactive, actionAccent
 
     var id: String { rawValue }
@@ -26,6 +26,7 @@ enum RadarTableColorRole: String, CaseIterable, Identifiable {
         case .grid: "Row and column lines"
         case .bodyText: "Table text"
         case .mutedText: "Secondary text"
+        case .price: "Share price"
         case .rise: "Rising signals"
         case .fall: "Falling signals"
         case .selectedRow: "Selected row fill"
@@ -60,6 +61,7 @@ enum RadarTableColorRole: String, CaseIterable, Identifiable {
         case .grid: "C5D9ED"
         case .bodyText: "17365F"
         case .mutedText: "31506B"
+        case .price: "10366A"
         case .rise: "075C35"
         case .fall: "941E30"
         case .selectedRow: "E8F2FF"
@@ -90,6 +92,7 @@ enum RadarTableColorRole: String, CaseIterable, Identifiable {
         case .grid: "4A6077"
         case .bodyText: "F1F7FF"
         case .mutedText: "C7D9EB"
+        case .price: "A9D0FF"
         case .rise: "5DD88A"
         case .fall: "FF7474"
         case .selectedRow: "203951"
@@ -228,6 +231,7 @@ struct RadarTextPalette {
 
     var secondary: Color { color(.signalMutedText) }
     var blue: Color { color(.signalActionAccent) }
+    var price: Color { color(.price) }
     var rise: Color { color(.rise) }
     var fall: Color { color(.fall) }
     var orange: Color { color(.chartOrange) }

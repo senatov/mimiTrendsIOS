@@ -4,10 +4,35 @@ import XCTest
 
 @MainActor
 final class RadarTableColorStoreTests: XCTestCase {
+    func testPriceCellHeightSurvivesQuoteArrivalAndExpiry() {
+        let signal = ScanResult(symbol: "SAP.DE", price: 129.71, priceCurrency: "EUR",
+            anomalyScore: 0, priceAnomaly: nil, volumeAnomaly: nil, rangeAnomaly: nil,
+            relativeVolume: nil, candleBodyRatio: 0, windowChangePercent: 0.824,
+            windowVolume: 1000, sessionVolume: 1000, sessionTurnover: 129710,
+            signalAgeMinutes: 0, signalSource: "Confirmed reversal",
+            updatedAtMillis: 1000, dataStatus: "WATCH", signalWindowLabel: "3m",
+            signalPrice: 128.65, signalEpochMillis: 1000)
+        func height(_ quote: RadarMidpoint?, size: CGFloat) -> CGFloat {
+            let cell = RadarPriceCell(signal: signal, midpoint: quote, rates: nil, currency: "EUR")
+                .environment(RadarTableColorStore()).font(.system(size: size)).frame(width: 110)
+            #if os(macOS)
+            return NSHostingView(rootView: cell).fittingSize.height
+            #else
+            return UIHostingController(rootView: cell).sizeThatFits(in: CGSize(width: 110, height: 500)).height
+            #endif
+        }
+        for size in [CGFloat(13), 20] {
+            let live = height(RadarMidpoint(source: "L&S", price: 130, time: .now.addingTimeInterval(-3)), size: size)
+            XCTAssertGreaterThan(live, 0)
+            XCTAssertEqual(height(nil, size: size), live)
+            XCTAssertEqual(height(RadarMidpoint(source: "L&S", price: 130, time: .now.addingTimeInterval(-70)), size: size), live)
+        }
+    }
+
     func testDefaultRadarTextHasContrastOnAlternatingRows() throws {
         for dark in [false, true] {
             let ink = RadarTextPalette(dark: dark)
-            for color in [ink.blue, ink.rise, ink.fall, ink.orange, ink.purple, ink.secondary] {
+            for color in [ink.price, ink.blue, ink.rise, ink.fall, ink.orange, ink.purple, ink.secondary] {
                 let hex = try XCTUnwrap(RadarColorHex.hex(color))
                 let rgb = try XCTUnwrap(Int(hex, radix: 16))
                 let channels = [16, 8, 0].map { shift in
@@ -26,11 +51,12 @@ final class RadarTableColorStoreTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let colors = RadarTableColorStore(defaults: defaults)
-        let roles: [RadarTableColorRole] = [.panelBorder, .signalGrid, .sourceGrid, .selectedBorder, .chartPurple, .chartOrange]
+        let roles: [RadarTableColorRole] = [.price, .panelBorder, .signalGrid, .sourceGrid, .selectedBorder, .chartPurple, .chartOrange]
         let custom = try XCTUnwrap(RadarColorHex.color("123456"))
         for role in roles { colors.set(custom, for: role) }
         let restored = RadarTableColorStore(defaults: defaults)
         let ink = RadarTextPalette(dark: false, colors: restored)
+        XCTAssertEqual(RadarColorHex.hex(ink.price), "123456")
         XCTAssertEqual(RadarColorHex.hex(ink.purple), "123456")
         XCTAssertEqual(RadarColorHex.hex(ink.orange), "123456")
         XCTAssertFalse(restored.isCustomized(.selectedRow))

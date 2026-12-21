@@ -120,6 +120,7 @@ struct LSQuoteHistoryChart: View {
             if let quote = displayedQuote {
                 Text((selectedPrice ?? quote.midpoint), format: .currency(code: "EUR").precision(.fractionLength(2)))
                     .font(.body.monospacedDigit())
+                    .foregroundStyle(ink.price)
                     .contentTransition(.numericText())
                 Text("BID \(quote.bid.formatted(.currency(code: "EUR").precision(.fractionLength(2))))  ASK \(quote.ask.formatted(.currency(code: "EUR").precision(.fractionLength(2))))")
                     .font(.footnote.monospacedDigit())
@@ -214,9 +215,11 @@ struct LSQuoteHistoryChart: View {
                 RuleMark(y: .value("Current midpoint", lastQuote.midpoint))
                     .foregroundStyle(.teal.opacity(0.8))
                     .lineStyle(StrokeStyle(lineWidth: 1.2, dash: [2, 3]))
-                    .annotation(position: .trailing, alignment: .center, spacing: 4) {
+                    .annotation(position: .top, alignment: .trailing, spacing: 4,
+                                overflowResolution: .init(x: .fit(to: .plot), y: .fit(to: .plot))) {
                         Text("Current / exit · \(lastQuote.midpoint.formatted(.currency(code: "EUR").precision(.fractionLength(2))))")
                             .font(.footnote.monospacedDigit().weight(.regular))
+                            .foregroundStyle(ink.price)
                             .padding(.horizontal, 5).padding(.vertical, 3)
                             .background(.teal.opacity(0.12), in: RoundedRectangle(cornerRadius: 4))
                     }

@@ -163,7 +163,7 @@ struct RadarChartHeader: View {
             HStack(alignment: .center, spacing: 8) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(price.text).font(.body.monospacedDigit())
-                        .foregroundStyle(.primary).help(price.explanation)
+                        .foregroundStyle(ink.price).help(price.explanation)
                     Text(signal.windowChangePercent.formatted(.number.sign(strategy: .always()).precision(.fractionLength(2))) + "%")
                         .font(.callout.monospacedDigit())
                         .foregroundStyle(signal.windowChangePercent < 0 ? ink.fall : ink.rise)
@@ -182,7 +182,7 @@ struct RadarChartHeader: View {
             HStack(alignment: .center, spacing: 8) {
                 Text(lastBar.close, format: .currency(code: currency).precision(.fractionLength(2)))
                     .font(.body.monospacedDigit())
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(ink.price)
                 if compact {
                     compactStatus("Saved close", epoch: lastBar.minuteEpochSeconds)
                 } else {

@@ -14,7 +14,7 @@ struct TableColorSettingsView: View {
                 "Live radar",
                 colors: [.signalTableFill, .signalHeaderFill, .signalHeaderText, .signalGrid,
                          .signalBodyText, .signalMutedText, .signalRowFill,
-                         .rise, .fall, .selectedRow, .selectedBorder, .criticalRow, .signalActionAccent]
+                         .price, .rise, .fall, .selectedRow, .selectedBorder, .criticalRow, .signalActionAccent]
             )
             tableGroup(
                 "Source telemetry",

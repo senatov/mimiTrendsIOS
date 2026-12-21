@@ -130,9 +130,16 @@ struct RadarPriceCell: View {
                 .accessibilityLabel("\(midpoint.source) midpoint \(price.formatted(.currency(code: currency)))")
             } else {
                 let fallback = RadarSignalPrice.display(signal, rates: rates, currency: currency)
-                Text(fallback.text).help(fallback.explanation)
+                // Keep both baselines stable when a midpoint arrives or expires.
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text(fallback.text).help(fallback.explanation)
+                    Text("0").font(.footnote).hidden().accessibilityHidden(true)
+                }
             }
-        }.monospacedDigit()
+        }
+        .lineLimit(1)
+        .monospacedDigit()
+        .foregroundStyle(colors.color(.price, dark: scheme == .dark))
     }
 }
 

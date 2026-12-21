@@ -12,7 +12,7 @@ The repository, Xcode project, run scheme, and native app are named `mimiTrends-
 
 The window title shows the app version, local build date, and compiling Mac's Computer Name. Xcode records the latter two in the app bundle during every build; the date and workstation are visible to anyone who receives that build. The Mac toolbar keeps a compact app/version badge and separate live Memory and Threads badges with bounded history graphs; sampling pauses when the scene is inactive. Hover over the app badge for the complete build title and over Memory for its compressed-memory detail.
 
-In **Settings → Color Table**, adjust the panel border, the grid for each table and the selected row border independently. The preview uses the live Radar font, selected fill and outline. Chart labels share the rise, fall, secondary text and action colors with Radar. Chart status and amber labels have separate controls.
+In **Settings → Color Table**, adjust the panel border, the grid for each table and the selected row border independently. The **Share price** color applies to the price column and chart prices. The price column reserves a second line for the quote source and age so that quote updates do not move adjacent rows. The preview uses the live Radar font, selected fill and outline. Chart labels share the rise, fall, secondary text and action colors with Radar. Chart status and amber labels have separate controls.
 
 Settings includes Scanner, Rapid moves, Market data providers, Appearance, and Color Table. Radar scans fresh Yahoo minute candles with optional volume. It does not require a provider account. The selected symbol, chart range, Settings section, appearance, and Radar panel sizes survive relaunches.
 

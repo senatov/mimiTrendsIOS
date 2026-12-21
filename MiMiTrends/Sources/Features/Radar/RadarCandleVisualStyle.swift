@@ -21,6 +21,8 @@ enum RadarCandleVisualStyle {
 }
 
 struct RadarChartLastPriceLabel: View {
+    @Environment(RadarTableColorStore.self) private var colors: RadarTableColorStore?
+    @Environment(\.colorScheme) private var scheme
     let proxy: ChartProxy
     let price: Double
     let currency: String
@@ -30,7 +32,8 @@ struct RadarChartLastPriceLabel: View {
             if let anchor = proxy.plotFrame, let y = proxy.position(forY: price) {
                 let frame = geometry[anchor]
                 Text("Last " + price.formatted(.currency(code: currency).precision(.fractionLength(2))))
-                    .font(.caption2.monospacedDigit().weight(.semibold))
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(RadarTextPalette(dark: scheme == .dark, colors: colors).price)
                     .padding(.horizontal, 5).padding(.vertical, 3)
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))
                     .overlay(RoundedRectangle(cornerRadius: 4).stroke(.teal.opacity(0.5), lineWidth: 0.5))
