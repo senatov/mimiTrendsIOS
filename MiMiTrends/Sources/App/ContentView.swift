@@ -28,6 +28,18 @@ struct ContentView: View {
             .disabled(selectedTab != "radar")
             .accessibilityHidden(selectedTab != "radar")
 
+            if selectedTab == "events" {
+                UpcomingMarketEvents(selectedSymbol: radarSymbol)
+                    #if os(iOS)
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        WorkspaceGlassPicker(selection: $selectedTab)
+                            .padding(.vertical, 4)
+                            .frame(maxWidth: .infinity)
+                            .background(TrendsColors.canvas)
+                    }
+                    #endif
+            }
+
             if hasVisitedSettings || selectedTab == "settings" {
                 SettingsView()
                     #if os(iOS)
@@ -80,6 +92,7 @@ struct WorkspaceGlassPicker: View {
         GlassEffectContainer(spacing: 0) {
             HStack(spacing: 3) {
                 segment("Radar", icon: "waveform.path.ecg", value: "radar")
+                segment("Events", icon: "calendar.badge.clock", value: "events")
                 segment("Settings", icon: "gearshape", value: "settings")
             }
             .padding(3)
@@ -102,10 +115,10 @@ struct WorkspaceGlassPicker: View {
                 .imageScale(.medium)
                 .foregroundStyle(Color.primary.opacity(selected ? 1 : 0.78))
                 .lineLimit(1)
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 10)
                 .padding(.vertical, 5)
                 #if os(iOS)
-                .frame(minWidth: GlassControlSize.segmentWidth, minHeight: GlassControlSize.height)
+                .frame(minWidth: 44, minHeight: GlassControlSize.height)
                 #else
                 .frame(minWidth: GlassControlSize.segmentWidth, minHeight: GlassControlSize.height - 6)
                 #endif

@@ -13,7 +13,6 @@ struct RadarSignalList: View {
     let activity: RadarActivity?
     let companyNames: [String: String]
     let companyMetadata: [String: RadarCompanyMetadata]
-    let insiderPurchases: [String: [EDGARInsiderFiling]]
     let instrumentISINs: [String: String]
     let midpoints: [String: RadarMidpoint]
     let currencyRates: DisplayCurrencyRates?
@@ -24,7 +23,6 @@ struct RadarSignalList: View {
     let errorMessage: String?
     let isHistoryLoading: Bool
     let emptyStateMessage: String
-    let onHide: (ScanResult) -> Void
     let onSelect: (ScanResult) -> Void
     @AppStorage("radar.sort.column.v1") private var storedSortColumn = RadarSortColumn.age.rawValue
     @AppStorage("radar.sort.ascending.v1") private var ascending = true
@@ -43,7 +41,6 @@ struct RadarSignalList: View {
         #endif
     }
     private var watchCount: Int { signals.filter(RadarWatchCandidates.isWatch).count }
-    private var disclosureCount: Int { signals.filter(\.isDisclosure).count }
     private var germanCount: Int {
         signals.filter { RadarCompanyMetadata.listingCountry(for: $0.symbol) == "DE" }.count
     }
@@ -159,7 +156,6 @@ struct RadarSignalList: View {
                                         signal: item.signal,
                                         companyName: companyDisplayName(for: item.signal.symbol),
                                         companyMetadata: companyMetadata[item.signal.symbol],
-                                        insiderPurchases: insiderPurchases[item.signal.symbol] ?? [],
                                         instrumentISIN: item.signal.instrumentISIN ?? instrumentISINs[item.signal.symbol],
                                         midpoint: midpoint(item.signal),
                                         currencyRates: currencyRates,
@@ -168,7 +164,6 @@ struct RadarSignalList: View {
                                         isSelected: isSelected(item.signal),
                                         alternate: !index.isMultiple(of: 2),
                                         widths: widths,
-                                        onHide: onHide,
                                         onSelect: {
                                             listFocused = true
                                             onSelect(item.signal)
@@ -251,12 +246,9 @@ struct RadarSignalList: View {
     private var radarHeading: some View {
         HStack(spacing: 10) {
             radarTitle
-            Text("\(signals.count - watchCount - disclosureCount) SIGNALS · \(watchCount) WATCH")
+            Text("\(signals.count - watchCount) SIGNALS · \(watchCount) WATCH")
                 .font(.system(.footnote, design: .default).weight(.regular))
                 .foregroundStyle(tableColor(.signalMutedText))
-            if disclosureCount > 0 {
-                Text("· SEC \(disclosureCount)").font(.footnote.monospacedDigit())
-            }
             Text("· DE \(germanCount)")
                 .font(.system(.footnote, design: .default).weight(.regular))
                 .foregroundStyle(tableColor(.signalMutedText))

@@ -10,8 +10,6 @@ Right-click a signal on Mac or touch and hold it on iPad. The quick actions at t
 | Copy Stock Details | Copies the information as plain text. |
 | Share Stock Details… | Opens the system share picker with the same text. On Mac, Share and Get Info are at the right of the quick actions. |
 | News & Rumors | Shows coverage for the selected company. |
-| Open SEC Filing | Opens the purchase report for an insider row. |
-| Remove from Radar | Hides an insider row across refreshes and restarts. A new purchase filing can bring it back. |
 | Open in … | Choose any of the three sites directly. The starred default appears first. Opening another site keeps the saved default. |
 
 ## Choose a default

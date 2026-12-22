@@ -149,7 +149,6 @@ enum RadarSignalPresentation {
     }
 
     static func badge(for signal: ScanResult) -> String {
-        if signal.isSavedWatch == true && !RadarWatchCandidates.isWatch(signal) { return "SAVED · SEC" }
         if signal.dataStatus == "MIDPOINT_JUMP" {
             return (signal.windowChangePercent > 0 ? "↑ " : "↓ ") + signal.signalSource
         }
