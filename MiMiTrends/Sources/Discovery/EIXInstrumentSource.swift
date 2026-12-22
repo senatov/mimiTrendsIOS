@@ -26,9 +26,14 @@ struct EIXInstrumentSource: Sendable {
                                       resolvingAgainstBaseURL: false)!
         fileParts.queryItems = [URLQueryItem(name: "key", value: key),
                                 URLQueryItem(name: "attachmentFilename", value: "Pretrade.csv.gz")]
-        let compressed = try await data(fileParts.url!)
-        let isins = try Self.parseGzip(compressed)
-        return try Self.validate(isins)
+        let request = URLRequest(url: fileParts.url!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
+        let (file, response) = try await session.download(for: BrowserPageRequest.configured(request))
+        defer { try? FileManager.default.removeItem(at: file) }
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw EIXSourceError.invalidResponse }
+        let isins = try Self.validate(Self.parseGzip(file))
+        AppDiagnostics.shared.record(.info, "EIX", "snapshot-loaded",
+                                     "isins=\(isins.count) footprintMiB=\(AppDiagnostics.footprintMiB())")
+        return isins
     }
 
     static func validate(_ isins: Set<String>) throws -> Set<String> {
@@ -61,54 +66,63 @@ struct EIXInstrumentSource: Sendable {
         return valid.filter { $0.day == newestDay }.min { $0.timestamp < $1.timestamp }?.key
     }
 
-    static func parseGzip(_ compressed: Data) throws -> Set<String> {
-        guard compressed.count >= 2, compressed[0] == 0x1f, compressed[1] == 0x8b,
-              compressed.count <= 15_000_000 else { throw EIXSourceError.invalidResponse }
-        var stream = z_stream()
-        guard inflateInit2_(&stream, 15 + 32, ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size)) == Z_OK else {
+    static func parseGzip(_ file: URL) throws -> Set<String> {
+        guard let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+              (2...15_000_000).contains(size), let stream = gzopen(file.path, "rb") else {
             throw EIXSourceError.invalidResponse
         }
-        defer { inflateEnd(&stream) }
-        var output = Data()
-        let result = compressed.withUnsafeBytes { input -> Int32 in
-            stream.next_in = UnsafeMutablePointer(mutating: input.bindMemory(to: Bytef.self).baseAddress!)
-            stream.avail_in = uInt(compressed.count)
-            var status: Int32 = Z_OK
-            repeat {
-                var chunk = [UInt8](repeating: 0, count: 65_536)
-                status = chunk.withUnsafeMutableBytes { bytes in
-                    stream.next_out = bytes.bindMemory(to: Bytef.self).baseAddress!
-                    stream.avail_out = uInt(bytes.count)
-                    let value = inflate(&stream, Z_NO_FLUSH)
-                    output.append(contentsOf: bytes.prefix(bytes.count - Int(stream.avail_out)))
-                    return value
-                }
-                if output.count > 80_000_000 { return Z_MEM_ERROR }
-            } while status == Z_OK
-            return status
+        defer { gzclose(stream) }
+        // zlib can silently pass uncompressed input through.
+        guard gzdirect(stream) == 0 else { throw EIXSourceError.invalidResponse }
+        var scanner = ISINScanner()
+        var buffer = [UInt8](repeating: 0, count: 65_536)
+        var total = 0
+        while true {
+            try Task.checkCancellation()
+            let count = buffer.withUnsafeMutableBytes { gzread(stream, $0.baseAddress, UInt32($0.count)) }
+            guard count > 0 else {
+                var status: Int32 = 0
+                _ = gzerror(stream, &status)
+                guard count == 0, status == Z_OK, gzeof(stream) != 0 else { throw EIXSourceError.invalidResponse }
+                return scanner.isins
+            }
+            total += Int(count)
+            guard total <= 80_000_000 else { throw EIXSourceError.invalidResponse }
+            scanner.consume(buffer.prefix(Int(count)))
         }
-        guard result == Z_STREAM_END else { throw EIXSourceError.invalidResponse }
-        return parseISINs(output)
     }
 
     static func parseISINs(_ csv: Data) -> Set<String> {
+        var scanner = ISINScanner()
+        scanner.consume(csv)
+        return scanner.isins
+    }
+
+    // Only the second CSV field survives a buffer boundary, even for malformed rows.
+    private struct ISINScanner {
         var isins = Set<String>()
-        let bytes = [UInt8](csv)
-        var lineStart = 0
-        for end in bytes.indices where bytes[end] == 10 {
-            if let firstComma = bytes[lineStart..<end].firstIndex(of: 44),
-               let secondComma = bytes[(firstComma + 1)..<end].firstIndex(of: 44),
-               secondComma - firstComma == 13 {
-                let code = bytes[(firstComma + 1)..<secondComma]
-                if code.prefix(2).allSatisfy({ (65...90).contains($0) }),
-                   code.dropFirst(2).dropLast().allSatisfy({ (65...90).contains($0) || (48...57).contains($0) }),
-                   code.last.map({ (48...57).contains($0) }) == true {
-                    isins.insert(String(decoding: code, as: UTF8.self))
+        var field = 0
+        var code = [UInt8]()
+
+        mutating func consume(_ bytes: some Sequence<UInt8>) {
+            for byte in bytes {
+                switch byte {
+                case 10:
+                    field = 0
+                    code.removeAll(keepingCapacity: true)
+                case 44 where field == 0:
+                    field = 1
+                case 44 where field == 1:
+                    if code.count == 12 { isins.insert(String(decoding: code, as: UTF8.self)) }
+                    field = 2
+                default:
+                    guard field == 1 else { continue }
+                    let letter = (65...90).contains(byte) && code.count < 11
+                    let digit = (48...57).contains(byte) && code.count >= 2 && code.count < 12
+                    if letter || digit { code.append(byte) } else { field = 2 }
                 }
             }
-            lineStart = end + 1
         }
-        return isins
     }
 }
 

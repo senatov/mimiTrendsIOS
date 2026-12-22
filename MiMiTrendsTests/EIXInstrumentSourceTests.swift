@@ -62,4 +62,17 @@ final class EIXInstrumentSourceTests: XCTestCase {
             }
         }
     }
+
+    func testGzipBoundaryTruncationAndPlainInput() throws {
+        // First ISIN straddles the 64 KiB buffer boundary. Last row has no newline.
+        let compressed = try XCTUnwrap(Data(base64Encoded: "H4sIAAAAAAAA/+3BwQ2AIAAEsL+Jm/A4goID6ATGxFEY30FsOycAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/Vp47bRyt1WQvNevylvNKMmrfelLqB1xXPHIcAAEA"))
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        try compressed.write(to: file)
+        XCTAssertEqual(try EIXInstrumentSource.parseGzip(file), ["US0378331005", "DE0007164600"])
+        try compressed.dropLast(4).write(to: file)
+        XCTAssertThrowsError(try EIXInstrumentSource.parseGzip(file))
+        try Data("X,US0378331005,1".utf8).write(to: file)
+        XCTAssertThrowsError(try EIXInstrumentSource.parseGzip(file))
+    }
 }
