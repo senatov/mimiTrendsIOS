@@ -10,3 +10,8 @@ __pycache__/
 *.xcresult/
 *.log
 local.xcconfig
+
+# Provider downloads and local runtime data must not enter source control.
+[Pp]retrade*.csv*
+[Pp]osttrade*.csv*
+mimitrends-radar-candidates/

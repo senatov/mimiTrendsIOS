@@ -20,6 +20,14 @@ In **Settings → Color Table**, adjust the panel border, the grid for each tabl
 
 Settings includes Scanner, Rapid moves, Chart links, Market data providers, Currency, Appearance, and Color Table. On macOS, **Memory and Threads** lets you show or hide each Radar indicator, choose a sampling interval from 0.5 to 12 seconds, and preview graph, line, value and caption colors and text sizes. Defaults are 5 seconds for memory and 10 seconds for threads. Restoring one card leaves the other unchanged. Radar scans fresh Yahoo minute candles with optional volume. It does not require a provider account. The selected symbol, chart range, Settings section, appearance, and Radar panel sizes survive relaunches.
 
+## Purpose and market data
+
+MiMiTrends is an independent software demonstration and educational research project. It illustrates market-data integration, statistical price-movement analysis and visualization. It is not an exchange data distribution service, a trading platform, or investment advice; it does not place orders.
+
+The source repository and application bundle do not include EIX market-data files or a precomputed EIX instrument list. Test examples use constructed data. During use, each installation requests data directly from third-party providers. For the EIX instrument check, the app downloads a temporary pre-trade file on the user's device, extracts only distinct ISINs (not prices, quantities or order-book records), removes the downloaded file and keeps the resulting identifiers in a separate local cache for up to 48 hours. The cache is not part of the distributed app and is not uploaded to a MiMiTrends server.
+
+Third-party data and services remain subject to their respective terms and applicable law. Free access to data is not a license to redistribute it. Demonstration use does not establish permission for any particular provider or use case. See [Radar candidate pool](Docs/DynamicScanPool.md#data-and-distribution) for the EIX-specific distinction.
+
 ## Current scope
 
 - A shared SwiftUI app target for iPad, iPhone, and Mac, with a connected iPad selected by the local command-line scripts.

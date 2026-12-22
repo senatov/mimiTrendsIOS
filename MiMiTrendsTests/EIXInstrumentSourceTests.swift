@@ -19,6 +19,7 @@ final class EIXInstrumentSourceTests: XCTestCase {
     }
 
     func testPretradeISINsAndCandidateReplacement() {
+        // Constructed rows; no downloaded EIX snapshot or actual bid quantity.
         let csv = Data("Trading day & Trading time UTC,Instrument Identifier,Bid Quantity\n2026-11-17T06:00:00Z,US0378331005,100\n2026-11-17T06:00:00Z,DE0007164600,100\n".utf8)
         let available = EIXInstrumentSource.parseISINs(csv)
         let candidates = [
@@ -64,7 +65,7 @@ final class EIXInstrumentSourceTests: XCTestCase {
     }
 
     func testGzipBoundaryTruncationAndPlainInput() throws {
-        // First ISIN straddles the 64 KiB buffer boundary. Last row has no newline.
+        // Constructed gzip fixture: first ISIN crosses the 64 KiB boundary. Last row has no newline.
         let compressed = try XCTUnwrap(Data(base64Encoded: "H4sIAAAAAAAA/+3BwQ2AIAAEsL+Jm/A4goID6ATGxFEY30FsOycAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/Vp47bRyt1WQvNevylvNKMmrfelLqB1xXPHIcAAEA"))
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: file) }
