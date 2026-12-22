@@ -3,6 +3,17 @@ import XCTest
 @testable import MiMiTrends
 
 final class AppDiagnosticsTests: XCTestCase {
+    func testDefaultLogUsesTemporaryStorage() throws {
+        let url = try XCTUnwrap(AppDiagnostics.shared.fileURL())
+        let temporary = FileManager.default.temporaryDirectory.appendingPathComponent("mimiTrendsiOS.log")
+        #if os(macOS)
+        let macLog = URL(fileURLWithPath: "/tmp/mimiTrendsiOS-\(getuid())/mimiTrendsiOS.log")
+        XCTAssertTrue(url == macLog || url == temporary, url.path)
+        #else
+        XCTAssertEqual(url, temporary)
+        #endif
+    }
+
     func testHTTPAggregationKeepsSlowFailuresAndVerboseEvents() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: url) }
@@ -45,6 +56,17 @@ final class AppDiagnosticsTests: XCTestCase {
         XCTAssertEqual(diagnostics.fileURL(), url)
         let contents = try String(contentsOf: url, encoding: .utf8)
         XCTAssertTrue(contents.contains("WARN [Charts] load-complete symbol=ORCL bars=0"))
+    }
+
+    func testRecreatesRemovedLogWithoutLosingNextEvent() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let log = AppDiagnostics(preferredURL: url)
+        XCTAssertEqual(log.fileURL(), url)
+        try FileManager.default.removeItem(at: url)
+        log.record(.info, "Test", "after-cleanup")
+        XCTAssertEqual(log.fileURL(), url)
+        XCTAssertTrue(try String(contentsOf: url, encoding: .utf8).contains("after-cleanup"))
     }
 
     func testRotatesFileAtConfiguredSize() throws {

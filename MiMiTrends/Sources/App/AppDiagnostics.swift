@@ -80,19 +80,13 @@ final class AppDiagnostics: @unchecked Sendable {
 
     private let queue = DispatchQueue(label: "org.senatov.mimitrends.diagnostics", qos: .utility)
     private let console = Logger(subsystem: "org.senatov.mimitrends.apple", category: "Diagnostics")
-    private let preferredURL: URL
+    private let preferredURL: URL?
     private var activeURL: URL?
     private let maximumBytes: Int
 
     init(preferredURL: URL? = nil, maximumBytes: Int = 4 * 1_024 * 1_024) {
         self.maximumBytes = maximumBytes
-        #if os(macOS)
-        self.preferredURL = preferredURL ?? Self.macOSUserHomeDirectory()
-            .appendingPathComponent("mimiTrendsiOS.log")
-        #else
-        self.preferredURL = preferredURL ?? FileManager.default.temporaryDirectory
-            .appendingPathComponent("mimiTrendsiOS.log")
-        #endif
+        self.preferredURL = preferredURL
     }
 
     func record(_ level: Level = .info, _ component: String, _ event: String, _ details: String = "") {
@@ -115,36 +109,47 @@ final class AppDiagnostics: @unchecked Sendable {
     }
 
     private func append(_ line: String) {
-        guard let url = activeURL ?? prepareFile(), let bytes = (line + "\n").data(using: .utf8) else { return }
+        guard var url = activeURL ?? prepareFile() else { return }
+        let bytes = Data((line + "\n").utf8)
         do {
-            if let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size]) as? NSNumber,
-               size.intValue + bytes.count > maximumBytes {
+            let size: Int
+            do {
+                size = try Self.fileSize(at: url)
+            } catch CocoaError.fileReadNoSuchFile {
+                activeURL = nil
+                guard let replacement = prepareFile() else { return }
+                url = replacement
+                size = try Self.fileSize(at: url)
+            }
+            if size + bytes.count > maximumBytes {
                 let previous = url.deletingPathExtension().appendingPathExtension("previous.log")
                 try? FileManager.default.removeItem(at: previous)
                 try FileManager.default.moveItem(at: url, to: previous)
                 try Self.createEmptyLog(at: url)
-                try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
             }
             let handle = try FileHandle(forWritingTo: url)
             defer { try? handle.close() }
             try handle.seekToEnd()
             try handle.write(contentsOf: bytes)
         } catch {
+            activeURL = nil
             console.error("File log write failed: \(String(describing: type(of: error)), privacy: .public)")
         }
     }
 
+    private static func fileSize(at url: URL) throws -> Int {
+        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        return (attributes[.size] as? NSNumber)?.intValue ?? 0
+    }
+
     private func prepareFile() -> URL? {
-        #if os(macOS)
-        let containerLog = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("mimiTrendsiOS.log")
-        #endif
         let fallback = FileManager.default.temporaryDirectory.appendingPathComponent("mimiTrendsiOS.log")
         #if os(macOS)
-        let candidates = [preferredURL, containerLog, fallback]
+        let primary = preferredURL ?? Self.macTemporaryLog()
         #else
-        let candidates = [preferredURL, fallback]
+        let primary = preferredURL
         #endif
+        let candidates = [primary, fallback].compactMap { $0 }
         for candidate in candidates {
             do {
                 if !FileManager.default.fileExists(atPath: candidate.path) {
@@ -152,7 +157,7 @@ final class AppDiagnostics: @unchecked Sendable {
                 }
                 try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: candidate.path)
                 activeURL = candidate
-                if candidate != preferredURL {
+                if let primary, candidate != primary {
                     console.warning("Preferred log unavailable; using \(candidate.path, privacy: .public)")
                 }
                 return candidate
@@ -174,11 +179,16 @@ final class AppDiagnostics: @unchecked Sendable {
     }
 
     #if os(macOS)
-    private static func macOSUserHomeDirectory() -> URL {
-        guard let user = getpwuid(getuid()), let path = user.pointee.pw_dir else {
-            return FileManager.default.homeDirectoryForCurrentUser
-        }
-        return URL(fileURLWithPath: String(cString: path), isDirectory: true)
+    private static func macTemporaryLog() -> URL? {
+        // Never open predictable files directly in the shared temporary directory.
+        let directory = URL(fileURLWithPath: "/tmp/mimiTrendsiOS-\(getuid())", isDirectory: true)
+        guard mkdir(directory.path, 0o700) == 0 || errno == EEXIST else { return nil }
+        var info = stat()
+        guard lstat(directory.path, &info) == 0,
+              info.st_mode & S_IFMT == S_IFDIR,
+              info.st_uid == getuid(),
+              info.st_mode & 0o777 == 0o700 else { return nil }
+        return directory.appendingPathComponent("mimiTrendsiOS.log")
     }
     #endif
 }
