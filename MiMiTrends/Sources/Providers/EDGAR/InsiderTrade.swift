@@ -47,19 +47,26 @@ struct InsiderTrade: Codable, Identifiable, Equatable {
         else { throw URLError(.cannotParseResponse) }
         return try matches.map { match in
             let json = String(match.0).replacing(":!0,", with: ":true,").replacing(":!1,", with: ":false,")
-            let row = try decoder.decode(Row.self, from: Data(json.utf8))
-            guard row.transaction_type == side,
-                  row.row_key.wholeMatch(of: /[0-9]{10}-[0-9]{2}-[0-9]{6}\|[PS]/) != nil,
-                  row.row_key.hasSuffix(side == .buy ? "|P" : "|S"),
-                  let filed = try? Date(row.filed_at, strategy: .iso8601),
-                  !row.ticker.isEmpty, row.shares > 0, row.price_per_share >= 0
-            else { throw URLError(.cannotParseResponse) }
-            return Self(id: row.row_key, symbol: row.ticker.uppercased().replacing(".", with: "-"),
-                        company: row.company_name, owner: row.insider_name, role: row.insider_role,
-                        side: side, filed: filed, traded: String(row.transaction_date.prefix(10)),
-                        shares: row.shares, price: row.price_per_share, value: row.value,
-                        plan: row.is_10b5_1 == true, firstSeen: now)
+            return try trade(decoder.decode(Row.self, from: Data(json.utf8)), side: side, now: now)
         }
+    }
+
+    static func parsePage(_ data: Data, side: InsiderSide, now: Date) throws -> [Self] {
+        try JSONDecoder().decode([Row].self, from: data).map { try trade($0, side: side, now: now) }
+    }
+
+    private static func trade(_ row: Row, side: InsiderSide, now: Date) throws -> Self {
+        guard row.transaction_type == side,
+              row.row_key.wholeMatch(of: /[0-9]{10}-[0-9]{2}-[0-9]{6}\|[PS]/) != nil,
+              row.row_key.hasSuffix(side == .buy ? "|P" : "|S"),
+              let filed = try? Date(row.filed_at, strategy: .iso8601),
+              !row.ticker.isEmpty, row.shares > 0, row.price_per_share >= 0
+        else { throw URLError(.cannotParseResponse) }
+        return Self(id: row.row_key, symbol: row.ticker.uppercased().replacing(".", with: "-"),
+                    company: row.company_name, owner: row.insider_name, role: row.insider_role,
+                    side: side, filed: filed, traded: String(row.transaction_date.prefix(10)),
+                    shares: row.shares, price: row.price_per_share, value: row.value,
+                    plan: row.is_10b5_1 == true, firstSeen: now)
     }
     var disclosureRow: ScanResult {
         let epoch = Int64(filed.timeIntervalSince1970 * 1000)

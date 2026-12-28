@@ -46,9 +46,9 @@ Open **Events** to check the selected Radar ticker and saved US watchlist, or en
 
 ### Insider trades in Radar
 
-Enable **Settings → Rapid moves → Insider trades** only with prior written consent for automated access under [InsiderHawk terms](https://insiderhawk.com/terms). This option defaults to off. It checks the buys and sells tables at launch, every 30 minutes while running in the foreground and on return if overdue. iPadOS suspension pauses polling.
+**Settings → Rapid moves → Insider trades** defaults to on and respects an explicit opt-out. [InsiderHawk terms](https://insiderhawk.com/terms) require prior written consent for automated access. It checks the buys and sells tables at launch, every 30 minutes while running in the foreground and on return if overdue. iPadOS suspension pauses polling.
 
-The first check covers the last 24 hours by filing timestamp. Each side compares its latest table with the last successful check and reconciles late or corrected entries. Only the initial page of each table is available to this reader. Check Settings for errors or possible gaps when the oldest visible entry is newer than the cutoff. The local SQLite database keeps a rolling day of disclosures keyed by accession and direction. Hiding a ticker suppresses its current disclosures across restarts without suppressing new filings or independent price signals.
+The first check covers the last 24 hours by filing timestamp. Each side compares its latest table with the last successful check and reconciles late or corrected entries. The reader follows the site's filing-time cursor until it crosses the cutoff or exhausts the feed. Pages overlap to retain filings sharing a timestamp. A failed page leaves that side's checkpoint unchanged for the next attempt. Check Settings for errors. The local SQLite database keeps a rolling day of disclosures keyed by accession and direction. Hiding a ticker suppresses its current disclosures across restarts without suppressing new filings or independent price signals.
 
 Open the badge on a row or chart for the reporting person, date, shares, reported price, value and Form 4 link. The app uses the SEC ticker directory for filing links and falls back to EDGAR search when an issuer is unknown.
 

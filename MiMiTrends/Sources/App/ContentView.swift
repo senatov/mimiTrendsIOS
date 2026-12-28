@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ContentView: View {
-    @AppStorage(InsiderMonitor.preference) private var monitorInsiders = false
+    @AppStorage(InsiderMonitor.preference) private var monitorInsiders = true
     @State private var showingWatchlist = false
     @State private var tableColors = RadarTableColorStore()
     @State private var tableTypography = RadarTableTypographyStore()

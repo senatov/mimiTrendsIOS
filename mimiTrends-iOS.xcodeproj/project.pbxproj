@@ -108,6 +108,7 @@
 		7A8F10D8330F33B7486D0E68 /* TradeHistoryWatchlist.swift in Sources */ = {isa = PBXBuildFile; fileRef = E08F30A549D2CF40F8BB866C /* TradeHistoryWatchlist.swift */; };
 		7AB8D8CEA8AAABEEA359587D /* RadarSignalBarBackfillTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80529F8ECB52D259C6515FD7 /* RadarSignalBarBackfillTests.swift */; };
 		7C0D33CE29B686B800574331 /* MinuteBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77C0F103FD5CC7F11981916F /* MinuteBar.swift */; };
+		7C22D353FF9DCD613C4A8E11 /* InsiderFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11DD0906ABF25A45383FDEC /* InsiderFeed.swift */; };
 		7E233D8A837FC4D2A6227757 /* SecretEntryField.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761E107AE9C658936FA63647 /* SecretEntryField.swift */; };
 		7E52120B483E1AAF73A29A76 /* MarketSignalFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD98FD247F51083747D19146 /* MarketSignalFactory.swift */; };
 		7F8FA1E9574D5FE465BE1518 /* RadarChartHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5205E4093E24CFD92C9F019 /* RadarChartHeader.swift */; };
@@ -359,6 +360,7 @@
 		AEFE17A346A28DCD26945382 /* DisplayCurrencyService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayCurrencyService.swift; sourceTree = "<group>"; };
 		AFBD93B6C8E9C8A7FFBA524E /* RadarTableTypographyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarTableTypographyStore.swift; sourceTree = "<group>"; };
 		B0D5D50A3021AA14990B75EF /* WallstreetOnlineQuoteSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WallstreetOnlineQuoteSource.swift; sourceTree = "<group>"; };
+		B11DD0906ABF25A45383FDEC /* InsiderFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InsiderFeed.swift; sourceTree = "<group>"; };
 		B1882EF719B85F0E0E950891 /* TradeImportCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TradeImportCoordinator.swift; sourceTree = "<group>"; };
 		B5EA06841BB186EA38DA5256 /* RadarCompanyMark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarCompanyMark.swift; sourceTree = "<group>"; };
 		B5F2DA6657E7E7FD9D289382 /* ScalableCSVImporterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScalableCSVImporterTests.swift; sourceTree = "<group>"; };
@@ -806,6 +808,7 @@
 		F10E575D7BBE354A81F13207 /* EDGAR */ = {
 			isa = PBXGroup;
 			children = (
+				B11DD0906ABF25A45383FDEC /* InsiderFeed.swift */,
 				75FCF342277321F2E6A17F90 /* InsiderMonitor.swift */,
 				DC92E33E5FE7BF04E17E8D17 /* InsiderTrade.swift */,
 				55006827377BF884E46251C4 /* TradingPlan.swift */,
@@ -968,6 +971,7 @@
 				F3A1A1BA90D3357E9E9E98BB /* HeaderBadgeSurface.swift in Sources */,
 				CEC005ADCE1D13DA8216CFFD /* HeaderBuildBadge.swift in Sources */,
 				3E095302B02B8374D2A48306 /* InsiderBadge.swift in Sources */,
+				7C22D353FF9DCD613C4A8E11 /* InsiderFeed.swift in Sources */,
 				CC84E78853EA1DF2764B4CD3 /* InsiderMonitor.swift in Sources */,
 				42794233DB751F8D59CD23B2 /* InsiderStore.swift in Sources */,
 				06875C3277E18A5A95BE1F0D /* InsiderTrade.swift in Sources */,

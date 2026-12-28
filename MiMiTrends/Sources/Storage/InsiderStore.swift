@@ -66,9 +66,12 @@ final class InsiderStore {
         }
     }
 
-    func ingest(_ rows: [InsiderTrade], side: InsiderSide, now: Date) throws -> Bool {
+    func cutoff(side: InsiderSide, now: Date) -> Date {
+        max(now.addingTimeInterval(-86400), checkpoints[side] ?? .distantPast)
+    }
+
+    func ingest(_ rows: [InsiderTrade], side: InsiderSide, now: Date) throws {
         let day = now.addingTimeInterval(-86400)
-        let since = max(day, checkpoints[side] ?? day)
         // Reconcile overlapping snapshots too, including late arrivals and corrected values.
         try transaction {
             for var trade in rows where trade.side == side && trade.filed >= day && trade.filed <= now {
@@ -89,6 +92,5 @@ final class InsiderStore {
             }
         }
         checkpoints[side] = now
-        return !rows.isEmpty && rows.allSatisfy { $0.filed > since }
     }
 }

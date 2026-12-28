@@ -78,21 +78,15 @@ private actor InsiderWorker {
         for side in InsiderSide.allCases {
             do {
                 try Task.checkCancellation()
-                let request = URLRequest(url: side.url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 25)
-                let (data, response) = try await URLSession.shared.data(for: request)
-                guard (response as? HTTPURLResponse)?.statusCode == 200,
-                      response.url?.host == side.url.host, data.count < 2_000_000 else {
-                    throw URLError(.badServerResponse)
-                }
-                var rows = try InsiderTrade.parse(String(decoding: data, as: UTF8.self), side: side, now: now)
+                let cutoff = try database().cutoff(side: side, now: now)
+                var rows = try await InsiderFeed.fetch(side: side, since: cutoff, now: now)
                 if rows.contains(where: { $0.filed >= now.addingTimeInterval(-86400) }) {
                     let issuers = try? await TradingPlanService.shared.issuerIDs(now: now)
                     for index in rows.indices { rows[index].cik = issuers?[rows[index].symbol] }
                 }
                 try Task.checkCancellation()
-                if try database().ingest(rows, side: side, now: now) {
-                    issues.append("\(side.rawValue.capitalized)s may be incomplete")
-                }
+                try database().ingest(rows, side: side, now: now)
+                AppDiagnostics.shared.record(.info, "InsiderHawk", side.rawValue, "rows=\(rows.count)")
             } catch {
                 try Task.checkCancellation()
                 issues.append("\(side.rawValue.capitalized)s failed")

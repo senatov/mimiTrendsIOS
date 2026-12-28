@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct RadarScanSettingsView: View {
-    @AppStorage(InsiderMonitor.preference) private var enabled = false
+    @AppStorage(InsiderMonitor.preference) private var enabled = true
     @State private var draft = RadarScanPreferences()
     @State private var saved = RadarScanPreferences()
     @State private var message: String?
