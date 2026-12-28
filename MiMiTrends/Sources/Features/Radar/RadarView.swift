@@ -25,6 +25,9 @@ struct RadarView: View {
     @State private var historyRefreshGeneration = 0
     @State private var hasLoadedHistory = false
     @State var companyMetadata: [String: RadarCompanyMetadata] = [:]
+    var insiderTrades: [String: [InsiderTrade]] {
+        Dictionary(grouping: InsiderMonitor.shared.trades, by: \.symbol)
+    }
     @State var companyMetadataService = RadarCompanyMetadataService()
     @State private var selectedSignal: ScanResult?
     @State private var historyError: String?
@@ -55,7 +58,8 @@ struct RadarView: View {
                             symbol: chartSymbol,
                             companyName: chartCompanyName,
                             companyMetadata: companyMetadata[chartSymbol.uppercased()],
-                            signal: selectedSignal?.dataStatus == "MIDPOINT_JUMP" ? nil : selectedSignal,
+                            signal: selectedSignal?.isDisclosure == true || selectedSignal?.dataStatus == "MIDPOINT_JUMP" ? nil : selectedSignal,
+                            insiderTrades: insiderTrades[chartSymbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()] ?? [],
                             candidateISIN: marketCycle?.instrumentISINs[chartSymbol]
                                 ?? historyInstrumentISINs[chartSymbol],
                             currencyRates: currencyRates,
@@ -146,6 +150,15 @@ struct RadarView: View {
     }
 
     var visibleSignals: [ScanResult] {
+        var rows = shortlist
+        var seen = Set(rows.map(\.symbol))
+        for trade in InsiderMonitor.shared.trades where seen.insert(trade.symbol).inserted {
+            rows.append(trade.disclosureRow)
+        }
+        return rows
+    }
+
+    var shortlist: [ScanResult] {
         let cutoff = Int64(Date().timeIntervalSince1970 * 1000) - 90_000
         let active = quoteJumps.values.filter { $0.signalEpochMillis >= cutoff }
         let ranked = (recentSignals + active).sorted { $0.signalEpochMillis > $1.signalEpochMillis }
@@ -155,7 +168,7 @@ struct RadarView: View {
 
     private func isEligibleSignal(_ signal: ScanResult) -> Bool {
         guard visibleSignals.contains(where: { $0.symbol == signal.symbol }) else { return false }
-        if signal.dataStatus == "MIDPOINT_JUMP" || RadarWatchCandidates.isWatch(signal) || signal.isSavedWatch == true { return true }
+        if signal.dataStatus == "MIDPOINT_JUMP" || signal.isDisclosure || RadarWatchCandidates.isWatch(signal) || signal.isSavedWatch == true { return true }
         guard StatisticalCandleDetector.sources.contains(signal.signalSource) else { return false }
         if marketCycle?.purchaseSymbols.contains(signal.symbol) == true { return true }
         return RadarSignalSelection.hasVerifiedOrigin(signal, currentSymbols: verifiedEIXSymbols)
@@ -169,7 +182,8 @@ struct RadarView: View {
     }
 
     var radarCompanyNames: [String: String] {
-        return (marketCycle?.companyNames ?? [:]).merging(Dictionary((lsStatus?.quotes ?? []).map { ("LS:" + $0.identifier, $0.name) }, uniquingKeysWith: { first, _ in first }), uniquingKeysWith: { first, _ in first })
+        let names = insiderTrades.compactMapValues { $0.first?.company }
+        return names.merging(marketCycle?.companyNames ?? [:]) { _, name in name }.merging(Dictionary((lsStatus?.quotes ?? []).map { ("LS:" + $0.identifier, $0.name) }, uniquingKeysWith: { first, _ in first }), uniquingKeysWith: { first, _ in first })
     }
     var chartSymbol: String {
         selectedSignal?.symbol ?? symbol
@@ -207,6 +221,7 @@ struct RadarView: View {
             activity: nil,
             companyNames: radarCompanyNames,
             companyMetadata: companyMetadata,
+            insiderTrades: insiderTrades,
             instrumentISINs: historyInstrumentISINs.merging(marketCycle?.instrumentISINs ?? [:]) { _, new in new },
             midpoints: venueQuotes.merging(brokerEnabled ? brokerQuotes : [:]) { $0.time > $1.time ? $0 : $1 },
             currencyRates: currencyRates,
@@ -217,6 +232,10 @@ struct RadarView: View {
             errorMessage: historyError,
             isHistoryLoading: isHistoryLoading,
             emptyStateMessage: emptyRadarMessage,
+            onHide: { row in
+                InsiderMonitor.shared.hide(insiderTrades[row.symbol] ?? [])
+                clearUnverifiedSelection()
+            },
             onSelect: { signal in
                 if chartSymbol == signal.symbol { chartRefreshID += 1 }
                 selectedSignal = signal
@@ -305,7 +324,7 @@ struct RadarView: View {
                     $0.signalEpochMillis == selectedSignal.signalEpochMillis))
                 })
             }
-            if selectNewest, let latest = visible.first(where: { !RadarWatchCandidates.isWatch($0) && $0.isSavedWatch != true }) {
+            if selectNewest, let latest = visible.first(where: { !$0.isDisclosure && !RadarWatchCandidates.isWatch($0) && $0.isSavedWatch != true }) {
                 selectedSignal = latest
                 symbol = latest.symbol
             } else if selectedSignal == nil {

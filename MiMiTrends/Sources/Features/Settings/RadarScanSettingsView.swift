@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct RadarScanSettingsView: View {
+    @AppStorage(InsiderMonitor.preference) private var enabled = false
     @State private var draft = RadarScanPreferences()
     @State private var saved = RadarScanPreferences()
     @State private var message: String?
@@ -8,6 +9,13 @@ struct RadarScanSettingsView: View {
 
     var body: some View {
         SettingsPage(title: "Rapid moves", subtitle: "Thresholds for confirmed price changes") { width in
+            section("Insider trades") {
+                Toggle("Check InsiderHawk buys and sells every 30 minutes", isOn: $enabled)
+                Text("Checks the latest tables at launch and while active. InsiderHawk requires prior written consent for automated access.")
+                    .foregroundStyle(.secondary)
+                Link("InsiderHawk terms", destination: URL(string: "https://insiderhawk.com/terms")!)
+                if enabled { Text(InsiderMonitor.shared.status).textSelection(.enabled) }
+            }
             if width >= 900 {
                 HStack(alignment: .top, spacing: 18) {
                     VStack(spacing: 18) {

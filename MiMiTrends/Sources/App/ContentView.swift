@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ContentView: View {
+    @AppStorage(InsiderMonitor.preference) private var monitorInsiders = false
     @State private var showingWatchlist = false
     @State private var tableColors = RadarTableColorStore()
     @State private var tableTypography = RadarTableTypographyStore()
@@ -55,6 +56,9 @@ struct ContentView: View {
                     .disabled(selectedTab != "settings")
                     .accessibilityHidden(selectedTab != "settings")
             }
+        }
+        .task(id: "\(monitorInsiders)|\(scenePhase == .background)") {
+            await InsiderMonitor.shared.run(enabled: monitorInsiders, active: scenePhase != .background)
         }
         .onChange(of: selectedTab) { _, tab in
             if tab == "settings" { hasVisitedSettings = true }

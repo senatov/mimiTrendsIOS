@@ -42,7 +42,15 @@ Open Radar during market hours to scan automatically. No API key or webhook secr
 
 ### Upcoming Market Events
 
-Open **Events** to check the selected Radar ticker and saved US watchlist, or enter a US ticker and choose **Check**. The default filter shows planned insider purchases. Turn it off to see sales and ambiguous disclosures. Expand the excerpt and open the original filing to verify dates, quantities and conditions. These disclosures do not prove execution. The former seven-day Form 4 feed and OpenInsider polling have been removed from Radar.
+Open **Events** to check the selected Radar ticker and saved US watchlist, or enter a US ticker and choose **Check**. The default filter shows planned insider purchases. Turn it off to see sales and ambiguous disclosures. Expand the excerpt and open the original filing to verify dates, quantities and conditions. These disclosures do not prove execution. Radar tracks executed trades separately from these plans.
+
+### Insider trades in Radar
+
+Enable **Settings → Rapid moves → Insider trades** only with prior written consent for automated access under [InsiderHawk terms](https://insiderhawk.com/terms). This option defaults to off. It checks the buys and sells tables at launch, every 30 minutes while running in the foreground and on return if overdue. iPadOS suspension pauses polling.
+
+The first check covers the last 24 hours by filing timestamp. Each side compares its latest table with the last successful check and reconciles late or corrected entries. Only the initial page of each table is available to this reader. Check Settings for errors or possible gaps when the oldest visible entry is newer than the cutoff. The local SQLite database keeps a rolling day of disclosures keyed by accession and direction. Hiding a ticker suppresses its current disclosures across restarts without suppressing new filings or independent price signals.
+
+Open the badge on a row or chart for the reporting person, date, shares, reported price, value and Form 4 link. The app uses the SEC ticker directory for filing links and falls back to EDGAR search when an issuer is unknown.
 
 The app retrieves public [SEC submissions](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) without an API key. For each matching ticker it examines up to three recent 10-Q/10-K reports including amendments within 205 days for tagged Item 408 plans, plus two 8-K filings with items 7.01 or 8.01 within 120 days and linked HTML exhibit 99.1 when needed. English wording and tagging vary. Unsupported formats, missing dates, completed trades and later amendments can cause missed or outdated entries. This is a targeted search, not an exchange-wide feed.
 

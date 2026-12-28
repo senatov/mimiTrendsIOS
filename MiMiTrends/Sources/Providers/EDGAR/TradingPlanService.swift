@@ -52,15 +52,20 @@ actor TradingPlanService {
         }
     }
 
-    func scan(_ symbols: [String], now: Date = .now) async throws -> Report {
-        var report = Report()
-        guard !symbols.isEmpty else { return report }
+    func issuerIDs(now: Date) async throws -> [String: Int] {
         if expires <= now {
             let data = try await request(URL(string: "https://www.sec.gov/files/company_tickers.json")!)
             let companies = try JSONDecoder().decode([String: Company].self, from: data)
             issuers = Dictionary(companies.values.map { ($0.ticker, $0.cik_str) }, uniquingKeysWith: { first, _ in first })
             expires = now.addingTimeInterval(86_400)
         }
+        return issuers
+    }
+
+    func scan(_ symbols: [String], now: Date = .now) async throws -> Report {
+        var report = Report()
+        guard !symbols.isEmpty else { return report }
+        let issuers = try await issuerIDs(now: now)
         for symbol in symbols {
             try Task.checkCancellation()
             guard let cik = issuers[symbol] else { report.missing.append(symbol); continue }

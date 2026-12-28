@@ -39,12 +39,13 @@ enum RadarChartProvider: String, CaseIterable, Identifiable {
     }
 }
 
-enum RadarMenuCommand { case select, coverage }
+enum RadarMenuCommand { case select, coverage, hide }
 
 // Keep parent callbacks and full scan results out of retained native menus.
 struct RadarMenuSignal {
     let command: Binding<RadarMenuCommand?>
     let selected: Bool
+    let filing: URL?
     let details: [String]
 }
 
@@ -74,6 +75,9 @@ private struct RadarChartMenu: ViewModifier {
                     Button { signal.command.wrappedValue = .coverage } label: {
                         RadarMenuLabel("News & Rumors", "newspaper", .blue)
                     }
+                    if let filing = signal.filing {
+                        Link(destination: filing) { RadarMenuLabel("Open SEC Filing", "doc.text", .orange) }
+                    }
                     Divider()
                 }
                 chartButton(provider)
@@ -88,6 +92,12 @@ private struct RadarChartMenu: ViewModifier {
                 shareAction
                 infoAction
                 #endif
+                if let signal, signal.filing != nil {
+                    Divider()
+                    Button(role: .destructive) { signal.command.wrappedValue = .hide } label: {
+                        RadarMenuLabel("Remove from Radar", "eye.slash", .red)
+                    }
+                }
             }
             .menuOrder(.fixed)
             .accessibilityActions {

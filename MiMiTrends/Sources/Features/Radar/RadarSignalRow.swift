@@ -10,6 +10,7 @@ struct RadarSignalRow: View {
     let signal: ScanResult
     let companyName: String
     let companyMetadata: RadarCompanyMetadata?
+    let insiderTrades: [InsiderTrade]
     let instrumentISIN: String?
     let midpoint: RadarMidpoint?
     let currencyRates: DisplayCurrencyRates?
@@ -18,6 +19,7 @@ struct RadarSignalRow: View {
     let isSelected: Bool
     let alternate: Bool
     let widths: RadarSignalColumnWidths
+    let onHide: (ScanResult) -> Void
     let onSelect: () -> Void
     let onShowCoverage: (RadarCoverageRequest) -> Void
 
@@ -62,12 +64,13 @@ struct RadarSignalRow: View {
             switch action {
             case .select: onSelect()
             case .coverage: onShowCoverage(RadarCoverageRequest(symbol: signal.symbol, companyName: companyName))
+            case .hide: onHide(signal)
             }
         }
         .radarChartMenu(
             symbol: signal.symbol, isin: instrumentISIN, name: companyName,
             signal: RadarMenuSignal(command: $menuCommand, selected: isSelected,
-                                    details: [eventLabel] + eventTimes)
+                                    filing: insiderTrades.first?.documentURL, details: [eventLabel] + eventTimes)
         )
     }
 
@@ -81,12 +84,13 @@ struct RadarSignalRow: View {
             }
             HStack(spacing: 8) {
                 eventBadge
-                if signal.dataStatus != "MIDPOINT_JUMP" && !signal.symbol.hasPrefix("LS:") { eventSparkline }
+                if signal.dataStatus != "MIDPOINT_JUMP" && !signal.isDisclosure && !signal.symbol.hasPrefix("LS:") { eventSparkline }
                 Spacer(minLength: 4)
                 movement
                 windowText
             }
             dailyChanges
+            InsiderBadge(filings: insiderTrades)
             ageText
         }
     }
@@ -100,7 +104,7 @@ struct RadarSignalRow: View {
                 HStack(spacing: 6) {
                     eventBadge
                     Spacer(minLength: 4)
-                    if signal.dataStatus != "MIDPOINT_JUMP" && !signal.symbol.hasPrefix("LS:") { eventSparkline }
+                    if signal.dataStatus != "MIDPOINT_JUMP" && !signal.isDisclosure && !signal.symbol.hasPrefix("LS:") { eventSparkline }
                     Button {
                         onShowCoverage(RadarCoverageRequest(symbol: signal.symbol, companyName: companyName))
                     } label: {
@@ -115,6 +119,7 @@ struct RadarSignalRow: View {
                     .help("Rumors for \(signal.symbol)")
                 }
                 dailyChanges
+                InsiderBadge(filings: insiderTrades)
             }
             .padding(.leading, 6)
             .padding(.trailing, 16)
@@ -136,7 +141,7 @@ struct RadarSignalRow: View {
     }
 
     @ViewBuilder private var dailyChanges: some View {
-        if !isWatch && MarketCandidateFilter.supportsYahooBars(symbol: signal.symbol) {
+        if !signal.isDisclosure && !isWatch && MarketCandidateFilter.supportsYahooBars(symbol: signal.symbol) {
             RadarDailyChangesView(signal: signal)
         }
     }
@@ -172,11 +177,11 @@ struct RadarSignalRow: View {
     }
 
     private var movement: some View {
-        Text("\(signal.windowChangePercent.formatted(.number.sign(strategy: .always()).precision(.fractionLength(2))))%")
+        Text(signal.isDisclosure ? "—" : "\(signal.windowChangePercent.formatted(.number.sign(strategy: .always()).precision(.fractionLength(2))))%")
             .font(tableTypography.signalFont.monospacedDigit())
             .foregroundStyle(signal.windowChangePercent < 0 ? tableColor(.fall) : tableColor(.rise))
             .lineLimit(1)
-            .help("Change over the \(signal.signalWindowLabel) event window, ending \(eventDate.formatted(date: .abbreviated, time: .shortened)).")
+            .help(signal.isDisclosure ? "No candle movement for a filing." : "Change over the \(signal.signalWindowLabel) event window, ending \(eventDate.formatted(date: .abbreviated, time: .shortened)).")
     }
 
     private var windowText: some View {
@@ -193,12 +198,14 @@ struct RadarSignalRow: View {
     }
 
     private var eventLabel: String {
+        if signal.isDisclosure { return "InsiderHawk" }
         let label = RadarSignalPresentation.badge(for: signal)
         return signal.isRetained ? "\(label) · RECENT" : label
     }
 
     private var eventExplanation: String {
         if signal.dataStatus == "MIDPOINT_JUMP" { return "Unusual change in the same venue’s bid/ask midpoint." }
+        if signal.isDisclosure { return "Form 4 disclosure. Open details for the reported trade price." }
         if signal.signalSource == MultiHourRiseDetector.source {
             let anchor = signal.signalPrice.formatted(.number.precision(.fractionLength(2)))
             let close = signal.price.formatted(.number.precision(.fractionLength(2)))
@@ -223,7 +230,7 @@ struct RadarSignalRow: View {
     }
 
     private var eventColor: Color {
-        if isBouncing || isWatch { return tableColor(.signalBodyText) }
+        if signal.isDisclosure || isBouncing || isWatch { return tableColor(.signalBodyText) }
         if signal.signalSource.lowercased() == "tradable corridor" { return tableColor(.signalActionAccent) }
         return signal.windowChangePercent < 0 ? tableColor(.fall) : tableColor(.rise)
     }
