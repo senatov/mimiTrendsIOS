@@ -20,13 +20,6 @@ final class DisplayCurrencyServiceTests: XCTestCase {
         XCTAssertNil(rates.convert(112, from: "USD", to: "XYZ"))
     }
 
-    func testIPCountryAndCurrencyPayload() throws {
-        let response = try JSONDecoder().decode(IPLocationCurrency.self,
-            from: Data(#"{"success":true,"country_code":"DE","currency_code":"EUR"}"#.utf8))
-        XCTAssertEqual(response.countryCode, "DE")
-        XCTAssertEqual(response.currencyCode, "EUR")
-    }
-
     func testChartCandlePricesConvertAndVolumeDoesNot() throws {
         let rates = DisplayCurrencyRates(date: "2026-11-03", ratesPerEuro: ["EUR": 1, "USD": 2],
                                          fetchedAt: .now)

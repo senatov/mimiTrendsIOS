@@ -5,10 +5,7 @@ struct CurrencySettingsView: View {
     @State private var rates: DisplayCurrencyRates?
 
     private var currencySelection: Binding<String> {
-        Binding(get: { currency }, set: { newValue in
-            currency = newValue
-            UserDefaults.standard.set(true, forKey: "display.currency.initialized.v1")
-        })
+        Binding(get: { currency }, set: { currency = $0 })
     }
 
     var body: some View {
@@ -21,11 +18,8 @@ struct CurrencySettingsView: View {
                     }
                 }
                 .pickerStyle(.menu)
-                Text("The first choice is based on your public IP country. Your selection stays saved and is never replaced by a later location check. No device location permission is used.")
-                    .font(.caption)
-                    .foregroundStyle(TrendsColors.supportingInk)
                 if let rates {
-                    Text("Approximate conversions use ECB reference rates dated \(rates.date). Market data remains in its original currency in storage.")
+                    Text("Prices are converted using ECB reference rates dated \(rates.date). Market data remains in its original currency in storage.")
                         .font(.caption)
                         .foregroundStyle(TrendsColors.supportingInk)
                 } else {

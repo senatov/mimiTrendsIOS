@@ -90,7 +90,7 @@ struct RadarSignalRow: View {
                 windowText
             }
             dailyChanges
-            InsiderBadge(filings: insiderTrades)
+            InsiderBadge(filings: insiderTrades, currencyRates: currencyRates, displayCurrency: displayCurrency)
             ageText
         }
     }
@@ -119,7 +119,7 @@ struct RadarSignalRow: View {
                     .help("Rumors for \(signal.symbol)")
                 }
                 dailyChanges
-                InsiderBadge(filings: insiderTrades)
+                InsiderBadge(filings: insiderTrades, currencyRates: currencyRates, displayCurrency: displayCurrency)
             }
             .padding(.leading, 6)
             .padding(.trailing, 16)

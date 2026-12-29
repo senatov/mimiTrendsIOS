@@ -64,7 +64,8 @@ actor MarketRadarScanner {
             }
         }
         if Date() >= nextEIXRefreshAt, EIXInstrumentSource.shouldRefresh(at: Date(), cachedCount: eixISINs.count) {
-            nextEIXRefreshAt = Date().addingTimeInterval(60 * 60)
+            // EIX pretrade files are published once daily. Refresh at most every 6 hours on weekdays.
+            nextEIXRefreshAt = Date().addingTimeInterval(6 * 60 * 60)
             do {
                 eixISINs = try await eix.load()
                 try? await candidateStore?.saveEIXSnapshot(eixISINs)

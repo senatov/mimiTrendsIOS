@@ -2,6 +2,8 @@ import SwiftUI
 
 struct InsiderBadge: View {
     let filings: [InsiderTrade]
+    let currencyRates: DisplayCurrencyRates?
+    let displayCurrency: String
     @State private var showsDetails = false
 
     private var title: String {
@@ -24,7 +26,8 @@ struct InsiderBadge: View {
             .accessibilityLabel("\(latest.symbol) · \(title) · \(filings.count) disclosures")
             .help("View disclosed trades from the last 24 hours")
             .sheet(isPresented: $showsDetails) {
-                InsiderDetails(symbol: latest.symbol, filings: filings)
+                InsiderDetails(symbol: latest.symbol, filings: filings,
+                               currencyRates: currencyRates, displayCurrency: displayCurrency)
             }
         }
     }
@@ -33,19 +36,33 @@ struct InsiderBadge: View {
 private struct InsiderDetails: View {
     let symbol: String
     let filings: [InsiderTrade]
+    let currencyRates: DisplayCurrencyRates?
+    let displayCurrency: String
     @Environment(\.dismiss) private var dismiss
+
+    /// SEC Form 4 prices are always reported in USD. Convert for display.
+    private func displayPrice(_ trade: InsiderTrade) -> String {
+        let price = NSDecimalNumber(decimal: trade.price).doubleValue
+        let value = NSDecimalNumber(decimal: trade.value).doubleValue
+        guard let rates = currencyRates,
+              let convertedPrice = rates.convert(price, from: "USD", to: displayCurrency),
+              let convertedValue = rates.convert(value, from: "USD", to: displayCurrency)
+        else {
+            return "\(trade.shares.formatted()) shares × \(price.formatted(.currency(code: "USD"))) · \(value.formatted(.currency(code: "USD")))"
+        }
+        return "\(trade.shares.formatted()) shares × \(convertedPrice.formatted(.currency(code: displayCurrency).precision(.fractionLength(2)))) · \(convertedValue.formatted(.currency(code: displayCurrency).precision(.fractionLength(0))))"
+    }
 
     var body: some View {
         NavigationStack {
             List {
-                Text("Form 4 disclosures from InsiderHawk over the past 24 hours. These are not price signals.")
+                Text("Form 4 disclosures from InsiderHawk over the past 24 hours. These are not price signals. Prices converted from USD using ECB reference rates.")
                     .foregroundStyle(.secondary)
                 ForEach(filings) { trade in
                     Section {
                         Text(trade.company).font(.headline)
                         if let role = trade.role { Text(role) }
-                        Text("\(trade.shares.formatted()) shares × $\(trade.price.formatted(.number))")
-                        LabeledContent("Reported value", value: trade.value.formatted(.currency(code: "USD")))
+                        Text(displayPrice(trade))
                         LabeledContent("Trade date", value: trade.traded)
                         LabeledContent("Filed", value: trade.filed.formatted())
                         LabeledContent("First seen", value: trade.firstSeen.formatted())

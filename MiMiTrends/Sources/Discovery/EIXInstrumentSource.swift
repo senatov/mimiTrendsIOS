@@ -9,6 +9,9 @@ struct EIXInstrumentSource: Sendable {
 
     init(session: URLSession = .shared) { self.session = session }
 
+    /// Returns true when the cached ISIN set should be refreshed from the EIX pretrade file.
+    /// New files are published on trading days (weekdays); on weekends we only refresh if the
+    /// cache is missing or too small. The caller controls the minimum interval between attempts.
     static func shouldRefresh(at date: Date, cachedCount: Int) -> Bool {
         cachedCount < minimumDistinctISINs || !RadarTradingMarket.germany.calendar.isDateInWeekend(date)
     }

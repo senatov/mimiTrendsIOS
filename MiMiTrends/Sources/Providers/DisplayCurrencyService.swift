@@ -90,35 +90,3 @@ private final class ECBRateParser: NSObject, XMLParserDelegate {
 }
 
 enum DisplayCurrencyError: Error { case invalidResponse }
-
-struct IPLocationCurrency: Decodable {
-    let success: Bool
-    let countryCode: String?
-    let currencyCode: String?
-
-    enum CodingKeys: String, CodingKey {
-        case success
-        case countryCode = "country_code"
-        case currencyCode = "currency_code"
-    }
-}
-
-struct IPLocationCurrencySource: Sendable {
-    private let session: URLSession
-
-    init(session: URLSession = .shared) { self.session = session }
-
-    func detect() async throws -> (country: String, currency: String) {
-        var request = URLRequest(url: URL(string: "https://ipwhois.app/json/")!)
-        request.timeoutInterval = 8
-        let (data, response) = try await BrowserPageRequest.send(request, using: session)
-        guard (response as? HTTPURLResponse)?.statusCode == 200, data.count < 30_000,
-              let location = try? JSONDecoder().decode(IPLocationCurrency.self, from: data),
-              location.success, let country = location.countryCode,
-              let currency = location.currencyCode,
-              DisplayCurrencyRates.supportedCodes.contains(currency) else {
-            throw DisplayCurrencyError.invalidResponse
-        }
-        return (country, currency)
-    }
-}

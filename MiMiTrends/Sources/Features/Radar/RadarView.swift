@@ -122,7 +122,6 @@ struct RadarView: View {
                 quoteJumps = quoteJumps.filter { !$0.value.signalSource.hasPrefix("SC ") }
                 if brokerEnabled { await followQuotes(broker: true) }
             }
-            .task { await detectInitialCurrency() }
             .onChange(of: symbol) { _, newValue in
                 if selectedSignal?.symbol != newValue.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() {
                     selectedSignal = nil
@@ -197,17 +196,6 @@ struct RadarView: View {
     var companyMetadataRequestKey: String {
         let symbols = Set(visibleSignals.map(\.symbol))
         return chartSymbol.uppercased() + "|" + symbols.sorted().map { "\($0)=\(marketCycle?.companyNames[$0] ?? "")" }.joined(separator: "|")
-    }
-
-    private func detectInitialCurrency() async {
-        guard !UserDefaults.standard.bool(forKey: "display.currency.initialized.v1") else { return }
-        guard let detected = try? await IPLocationCurrencySource().detect(),
-              !Task.isCancelled,
-              !UserDefaults.standard.bool(forKey: "display.currency.initialized.v1") else { return }
-        displayCurrency = detected.currency
-        UserDefaults.standard.set(true, forKey: "display.currency.initialized.v1")
-        AppDiagnostics.shared.record(.info, "Currency", "ip-country-detected",
-                                     "country=\(detected.country) currency=\(detected.currency)")
     }
 
     private var emptyRadarMessage: String {

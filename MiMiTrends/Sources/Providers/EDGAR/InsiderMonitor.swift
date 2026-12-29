@@ -26,7 +26,7 @@ final class InsiderMonitor {
                     status = "Checking purchases and sales…"
                     let issues = try await worker.poll(now: started)
                     try Task.checkCancellation()
-                    next = started.addingTimeInterval(1800)
+                    next = started.addingTimeInterval(300)
                     status = "Checked \(started.formatted())" + issues.map { " · " + $0 }.joined()
                     try await reload()
                 }
@@ -34,9 +34,9 @@ final class InsiderMonitor {
                 try await Task.sleep(for: .seconds(max(1, min(next, expiry).timeIntervalSinceNow)))
             } catch {
                 guard !Task.isCancelled else { return }
-                status = "Local storage unavailable. Retrying in 30 minutes."
+                status = "Local storage unavailable. Retrying in 5 minutes."
                 AppDiagnostics.shared.record(.error, "InsiderHawk", "storage", error.localizedDescription)
-                try? await Task.sleep(for: .seconds(1800))
+                try? await Task.sleep(for: .seconds(300))
             }
         }
     }

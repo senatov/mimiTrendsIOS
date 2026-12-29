@@ -37,7 +37,7 @@ struct RadarInstrumentChart: View {
                 RadarScalableQuote(isin: isin, signal: signal, rates: currencyRates).id(isin)
             }
             #endif
-            InsiderBadge(filings: insiderTrades)
+            InsiderBadge(filings: insiderTrades, currencyRates: currencyRates, displayCurrency: displayCurrency)
             chart
                 #if os(macOS)
                 .environment(resources)
