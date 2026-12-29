@@ -234,7 +234,6 @@ struct YahooRadarSource: Sendable {
               let result = chart["result"] as? [[String: Any]],
               let first = result.first,
               let meta = first["meta"] as? [String: Any],
-              meta["currency"] as? String == (symbol.uppercased().hasSuffix(".DE") ? "EUR" : "USD"),
               let timestamps = first["timestamp"] as? [NSNumber],
               let indicators = first["indicators"] as? [String: Any],
               let quotes = indicators["quote"] as? [[String: Any]],
@@ -245,6 +244,10 @@ struct YahooRadarSource: Sendable {
               let closes = quote["close"] as? [Any] else {
             throw RadarSourceError.invalidResponse
         }
+        // Accept the currency Yahoo reports rather than rejecting non-matching listings.
+        // The bar stores its actual currency so the display layer can convert correctly.
+        let currency = (meta["currency"] as? String)?.uppercased()
+            ?? MinuteBar.defaultCurrency(for: symbol)
         let volumes = quote["volume"] as? [Any] ?? []
         let count = min(timestamps.count, opens.count, highs.count, lows.count, closes.count)
         guard count <= maximumBars else { throw RadarSourceError.invalidResponse }
@@ -259,7 +262,8 @@ struct YahooRadarSource: Sendable {
                 minuteEpochSeconds: timestamps[index].int64Value / 60 * 60,
                 open: open, high: high, low: low, close: close,
                 volume: reported ?? 0,
-                volumeStatus: reported == nil ? .missing : reported == 0 ? .zero : .reported
+                volumeStatus: reported == nil ? .missing : reported == 0 ? .zero : .reported,
+                currency: currency
             )
             return bar.isValid ? bar : nil
         }

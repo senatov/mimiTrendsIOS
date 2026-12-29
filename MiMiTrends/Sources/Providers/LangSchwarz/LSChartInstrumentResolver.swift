@@ -35,6 +35,11 @@ actor LSChartInstrumentResolver {
         let resolved = try Self.yahooSymbol(in: try await data(from: searchURL), isin: isin)
         try Task.checkCancellation()
         symbols[symbol] = resolved
+        // Register the path → Yahoo symbol mapping so LSMinuteBarBuilder can
+        // aggregate real-time L&S quotes into minute bars for this listing.
+        if let path = paths[symbol] {
+            await LSMinuteBarBuilder.shared.registerMapping(path: path, yahooSymbol: resolved)
+        }
         AppDiagnostics.shared.record(.info, "RadarChart", "ls-candle-symbol-resolved",
                                      "instrument=\(symbol) isin=\(isin) candles=\(resolved)")
         return resolved

@@ -18,11 +18,43 @@ enum RadarCandleScan {
                      settings: RadarScanPreferences,
                      instrumentISIN: String? = nil, logNoSignal: Bool = false) async -> SymbolOutcome {
         do {
-            let history = try await yahoo.minuteHistory(symbol: symbol, includeExtendedHours: true)
-            let bars = history.bars
-            try Task.checkCancellation()
             let nowSeconds = Int64(Date().timeIntervalSince1970)
-            let evaluationTime = RadarMarketDataPolicy.evaluationTime(symbol: symbol, now: nowSeconds)
+            let isGerman = MarketCandidateFilter.isGermanSymbol(symbol)
+
+            // For German listings, check for fresh real-time Lang & Schwarz bars.
+            // When available, they replace the 15-minute-delayed Yahoo feed.
+            var lsBars: [MinuteBar] = []
+            var hasFreshLS = false
+            if isGerman {
+                lsBars = (try? await barStore.loadRecentMinuteBars(
+                    symbol: symbol,
+                    fromEpochSeconds: nowSeconds - 600,
+                    throughEpochSeconds: nowSeconds + 60,
+                    limit: 15
+                )) ?? []
+                hasFreshLS = lsBars.last.map { nowSeconds - $0.minuteEpochSeconds <= 120 } ?? false
+            }
+
+            let history = try await yahoo.minuteHistory(symbol: symbol, includeExtendedHours: true)
+            var bars = history.bars
+            try Task.checkCancellation()
+
+            // Merge L&S real-time bars; they take precedence over Yahoo for the
+            // minutes they cover because Yahoo's German feed is delayed ~15 min.
+            if hasFreshLS && !lsBars.isEmpty {
+                let lsMinutes = Set(lsBars.map(\.minuteEpochSeconds))
+                bars = bars.filter { !lsMinutes.contains($0.minuteEpochSeconds) } + lsBars
+                bars.sort { $0.minuteEpochSeconds < $1.minuteEpochSeconds }
+                AppDiagnostics.shared.record(.info, "Radar", "ls-bars-merged",
+                    "symbol=\(symbol) lsBars=\(lsBars.count) totalBars=\(bars.count)")
+            }
+
+            // With fresh L&S real-time bars, evaluate at `now` without the
+            // 15-minute Yahoo delay. Otherwise fall back to the delayed policy.
+            let evaluationTime = hasFreshLS
+                ? nowSeconds
+                : RadarMarketDataPolicy.evaluationTime(symbol: symbol, now: nowSeconds)
+
             guard let last = bars.last, last.minuteEpochSeconds <= nowSeconds + 60,
                   last.minuteEpochSeconds >= evaluationTime - 600 else {
                 RadarMarketDataPolicy.logStale(symbol: symbol, bars: bars, now: nowSeconds)
@@ -34,7 +66,8 @@ enum RadarCandleScan {
                 _ = try await barStore.upsertBatch(Array(recent[start..<min(start + 360, recent.count)]))
             }
             let signal = try await StatisticalCandleDetector.scan(symbol: symbol, bars: bars,
-                now: nowSeconds, settings: settings, yahoo: yahoo)
+                now: nowSeconds, settings: settings, yahoo: yahoo,
+                evaluationTimeOverride: hasFreshLS ? nowSeconds : nil)
             var recordedSignal = false
             if var signal {
                 signal.instrumentISIN = instrumentISIN
@@ -111,8 +144,11 @@ enum StatisticalCandleDetector {
     static let sources = Set([up, down, trend, momentum]).union(DirectionalChange.sources)
 
     static func scan(symbol: String, bars: [MinuteBar], now: Int64,
-                     settings: RadarScanPreferences, yahoo: YahooRadarSource) async throws -> ScanResult? {
-        let evaluation = RadarMarketDataPolicy.evaluationTime(symbol: symbol, now: now)
+                     settings: RadarScanPreferences, yahoo: YahooRadarSource,
+                     evaluationTimeOverride: Int64? = nil) async throws -> ScanResult? {
+        // When real-time L&S bars are merged, the caller passes `now` as the
+        // evaluation time to bypass the 15-minute Yahoo delay for German listings.
+        let evaluation = evaluationTimeOverride ?? RadarMarketDataPolicy.evaluationTime(symbol: symbol, now: now)
         let market: RadarTradingMarket = MarketCandidateFilter.isGermanSymbol(symbol) ? .germany : .unitedStates
         let date = Date(timeIntervalSince1970: Double(evaluation))
         guard market.phase(at: date) == .regular, let open = market.regularOpen(at: date) else { return nil }

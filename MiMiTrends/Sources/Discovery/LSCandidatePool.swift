@@ -54,6 +54,11 @@ actor LSCandidatePool {
             }
             _ = try await store.record(changed.map(MarketQuoteRecord.init), nowMillis: storageTime)
             for quote in changed { lastStoredQuotes[quote.identifier] = quote }
+
+            // Feed real-time L&S mid-quotes into the minute-bar builder for
+            // listings whose Yahoo symbol mapping is already known. Completed
+            // bars are persisted so the candle scanner sees real-time German data.
+            await feedMinuteBarBuilder(loaded, nowMillis: storageTime)
             let eurIDs = Set(loaded.filter { $0.sourceCurrency == "EUR" }.map(\.identifier))
             let observations = try await store.loadLS(sinceMillis: storageTime - 31 * 60_000)
             let grouped = Dictionary(grouping: observations.filter { eurIDs.contains($0.instrumentID) }, by: \.instrumentID)
@@ -91,6 +96,37 @@ actor LSCandidatePool {
                                          "error=\(String(describing: type(of: error)))")
         }
         return status()
+    }
+
+    /// Feeds EUR mid-quote samples to LSMinuteBarBuilder for quotes whose
+    /// L&S path → Yahoo symbol mapping is already cached. Completed minute
+    /// bars are written to MarketBarStore.
+    private func feedMinuteBarBuilder(_ quotes: [MarketPageQuote], nowMillis: Int64) async {
+        let builder = LSMinuteBarBuilder.shared
+        var samples: [LSMinuteBarBuilder.Sample] = []
+        for quote in quotes {
+            guard quote.sourceCurrency == "EUR" else { continue }
+            guard let yahooSymbol = await builder.yahooSymbol(forPath: quote.path) else { continue }
+            samples.append(LSMinuteBarBuilder.Sample(
+                yahooSymbol: yahooSymbol,
+                midpointEUR: quote.midpointEUR,
+                observedAtMillis: quote.observedAtMillis
+            ))
+        }
+        guard !samples.isEmpty else { return }
+        let completed = await builder.ingest(samples, nowMillis: nowMillis)
+        guard !completed.isEmpty else { return }
+        do {
+            let barStore = try MarketBarStore(url: MarketBarStore.defaultURL())
+            let written = try await barStore.upsertBatch(completed)
+            if written > 0 {
+                AppDiagnostics.shared.record(.info, "LangSchwarz", "minute-bars-written",
+                    "bars=\(written) symbols=\(Set(completed.map(\.symbol)).count)")
+            }
+        } catch {
+            AppDiagnostics.shared.record(.warning, "LangSchwarz", "minute-bar-write-failed",
+                "error=\(String(describing: type(of: error)))")
+        }
     }
 
     private func status() -> LSCandidateStatus {

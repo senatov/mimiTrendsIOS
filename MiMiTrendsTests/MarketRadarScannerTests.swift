@@ -279,14 +279,19 @@ final class MarketRadarScannerTests: XCTestCase {
         let bars = try YahooRadarSource.decodeBars(root, symbol: "AAPL")
         XCTAssertEqual(bars.count, 1)
         XCTAssertEqual(bars.first?.minuteEpochSeconds, 120)
-        var wrongCurrency = root
-        var chart = wrongCurrency["chart"] as! [String: Any]
+        XCTAssertEqual(bars.first?.currency, "USD")
+        // Currency is now accepted from Yahoo metadata and stored on the bar,
+        // rather than rejected when it differs from the symbol-suffix default.
+        var differentCurrency = root
+        var chart = differentCurrency["chart"] as! [String: Any]
         var results = chart["result"] as! [[String: Any]]
         results[0]["meta"] = ["currency": "EUR"]
         chart["result"] = results
-        wrongCurrency["chart"] = chart
-        XCTAssertThrowsError(try YahooRadarSource.decodeBars(wrongCurrency, symbol: "AAPL"))
-        XCTAssertEqual(try YahooRadarSource.decodeBars(wrongCurrency, symbol: "SAP.DE").count, 1)
+        differentCurrency["chart"] = chart
+        let eurBars = try YahooRadarSource.decodeBars(differentCurrency, symbol: "AAPL")
+        XCTAssertEqual(eurBars.count, 1)
+        XCTAssertEqual(eurBars.first?.currency, "EUR")
+        XCTAssertEqual(try YahooRadarSource.decodeBars(differentCurrency, symbol: "SAP.DE").count, 1)
     }
 
     func testTraderFoxFiltersStaleAndInactiveRows() throws {

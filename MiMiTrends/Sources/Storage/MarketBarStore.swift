@@ -79,7 +79,7 @@ actor MarketBarStore {
         sqlite3_bind_double(statement, 6, bar.close)
         sqlite3_bind_double(statement, 7, bar.volume)
         try bind(bar.volumeStatus.rawValue, to: 8, in: statement)
-        try bind(Self.currency(for: symbol), to: 9, in: statement)
+        try bind(bar.currency, to: 9, in: statement)
         guard sqlite3_step(statement) == SQLITE_DONE else { throw MarketBarStoreError.databaseUnavailable }
         return sqlite3_changes(database) > 0
     }
@@ -105,7 +105,8 @@ actor MarketBarStore {
 
     func loadMinuteBars(symbol: String, fromEpochSeconds: Int64, limit: Int = 10_000) throws -> [MinuteBar] {
         let sql = """
-            SELECT minute_epoch, open, high, low, close, volume, volume_status FROM minute_bars
+            SELECT minute_epoch, open, high, low, close, volume, volume_status, source_currency
+            FROM minute_bars
             WHERE symbol=? AND minute_epoch>=? ORDER BY minute_epoch LIMIT ?
             """
         let statement = try prepare(sql)
@@ -120,6 +121,8 @@ actor MarketBarStore {
             if result == SQLITE_DONE { return bars }
             guard result == SQLITE_ROW else { throw MarketBarStoreError.databaseUnavailable }
             let statusName = String(cString: sqlite3_column_text(statement, 6))
+            let currency = sqlite3_column_type(statement, 7) != SQLITE_NULL
+                ? String(cString: sqlite3_column_text(statement, 7)) : nil
             bars.append(MinuteBar(
                 symbol: normalized,
                 minuteEpochSeconds: sqlite3_column_int64(statement, 0),
@@ -128,7 +131,8 @@ actor MarketBarStore {
                 low: sqlite3_column_double(statement, 3),
                 close: sqlite3_column_double(statement, 4),
                 volume: sqlite3_column_double(statement, 5),
-                volumeStatus: VolumeStatus(rawValue: statusName) ?? .missing
+                volumeStatus: VolumeStatus(rawValue: statusName) ?? .missing,
+                currency: currency
             ))
         }
     }
@@ -137,7 +141,8 @@ actor MarketBarStore {
         symbol: String, fromEpochSeconds: Int64, throughEpochSeconds: Int64, limit: Int = 360
     ) throws -> [MinuteBar] {
         let sql = """
-            SELECT minute_epoch, open, high, low, close, volume, volume_status FROM minute_bars
+            SELECT minute_epoch, open, high, low, close, volume, volume_status, source_currency
+            FROM minute_bars
             WHERE symbol=? AND minute_epoch>=? AND minute_epoch<=?
             ORDER BY minute_epoch DESC LIMIT ?
             """
@@ -154,6 +159,8 @@ actor MarketBarStore {
             if result == SQLITE_DONE { return bars.reversed() }
             guard result == SQLITE_ROW else { throw MarketBarStoreError.databaseUnavailable }
             let statusName = String(cString: sqlite3_column_text(statement, 6))
+            let currency = sqlite3_column_type(statement, 7) != SQLITE_NULL
+                ? String(cString: sqlite3_column_text(statement, 7)) : nil
             bars.append(MinuteBar(
                 symbol: normalized,
                 minuteEpochSeconds: sqlite3_column_int64(statement, 0),
@@ -162,7 +169,8 @@ actor MarketBarStore {
                 low: sqlite3_column_double(statement, 3),
                 close: sqlite3_column_double(statement, 4),
                 volume: sqlite3_column_double(statement, 5),
-                volumeStatus: VolumeStatus(rawValue: statusName) ?? .missing
+                volumeStatus: VolumeStatus(rawValue: statusName) ?? .missing,
+                currency: currency
             ))
         }
     }
@@ -257,10 +265,6 @@ actor MarketBarStore {
         guard sqlite3_exec(connection, sql, nil, nil, nil) == SQLITE_OK else {
             throw MarketBarStoreError.databaseUnavailable
         }
-    }
-
-    private static func currency(for symbol: String) -> String {
-        [".DE", ".F", ".PA", ".AS", ".MI", ".HE"].contains(where: symbol.hasSuffix) ? "EUR" : "USD"
     }
 }
 
