@@ -20,6 +20,20 @@ In **Settings → Color Table**, adjust the panel border, the grid for each tabl
 
 Settings includes Scanner, Rapid moves, Chart links, Market data providers, Currency, Appearance, and Color Table. On macOS, **Memory and Threads** lets you show or hide each Radar indicator, choose a sampling interval from 0.5 to 12 seconds, and preview graph, line, value and caption colors and text sizes. Defaults are 5 seconds for memory and 10 seconds for threads. Restoring one card leaves the other unchanged. Radar scans fresh Yahoo minute candles with optional volume. It does not require a provider account. The selected symbol, chart range, Settings section, appearance, and Radar panel sizes survive relaunches.
 
+## Screenshots
+
+### Radar dashboard with EUR prices and insider signals
+
+All prices are displayed in EUR (converted from source currency using ECB reference rates). InsiderHawk badges show recent Form 4 insider buys and sells.
+
+![Radar dashboard with EUR prices and insider signals](Docs/images/radar-main.png)
+
+### Signal list with insider badges and watch candidates
+
+The signal list shows insider disclosures, watch candidates, and confirmed candle signals. Prices in the Price column are displayed in the selected display currency (EUR by default).
+
+![Signal list with insider badges](Docs/images/radar-signals.png)
+
 ## Purpose and market data
 
 MiMiTrends is an independent software demonstration and educational research project. It illustrates market-data integration, statistical price-movement analysis and visualization. It is not an exchange data distribution service, a trading platform, or investment advice; it does not place orders.
@@ -46,11 +60,11 @@ Open **Events** to check the selected Radar ticker and saved US watchlist, or en
 
 ### Insider trades in Radar
 
-**Settings → Rapid moves → Insider trades** defaults to on and respects an explicit opt-out. [InsiderHawk terms](https://insiderhawk.com/terms) require prior written consent for automated access. It checks the buys and sells tables at launch, every 30 minutes while running in the foreground and on return if overdue. iPadOS suspension pauses polling.
+**Settings → Rapid moves → Insider trades** defaults to on and respects an explicit opt-out. [InsiderHawk terms](https://insiderhawk.com/terms) require prior written consent for automated access. It checks the buys and sells tables at launch, every 5 minutes while running in the foreground and on return if overdue. iPadOS suspension pauses polling.
 
 The first check covers the last 24 hours by filing timestamp. Each side compares its latest table with the last successful check and reconciles late or corrected entries. The reader follows the site's filing-time cursor until it crosses the cutoff or exhausts the feed. Pages overlap to retain filings sharing a timestamp. A failed page leaves that side's checkpoint unchanged for the next attempt. Check Settings for errors. The local SQLite database keeps a rolling day of disclosures keyed by accession and direction. Hiding a ticker suppresses its current disclosures across restarts without suppressing new filings or independent price signals.
 
-Open the badge on a row or chart for the reporting person, date, shares, reported price, value and Form 4 link. The app uses the SEC ticker directory for filing links and falls back to EDGAR search when an issuer is unknown.
+Open the badge on a row or chart for the reporting person, date, shares, reported price, value and Form 4 link. SEC Form 4 prices are reported in USD and converted to the selected display currency (EUR by default) using ECB reference rates. The app uses the SEC ticker directory for filing links and falls back to EDGAR search when an issuer is unknown.
 
 The app retrieves public [SEC submissions](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) without an API key. For each matching ticker it examines up to three recent 10-Q/10-K reports including amendments within 205 days for tagged Item 408 plans, plus two 8-K filings with items 7.01 or 8.01 within 120 days and linked HTML exhibit 99.1 when needed. English wording and tagging vary. Unsupported formats, missing dates, completed trades and later amendments can cause missed or outdated entries. This is a targeted search, not an exchange-wide feed.
 
@@ -86,7 +100,7 @@ If the Mac sandbox or directory permissions prevent use of the private folder un
 
 Radar gives the signal list the main width and places the selected-symbol chart below. Click or tap a row once to select it. With the list focused, use Up and Down to follow the current sort order. Sources shows TradingView candidate discovery, Yahoo candle scanning, Lang & Schwarz quote status, and the EIX-filtered candidate list. Saved signals remain in local history but appear in Radar only when their symbol is in the current TradingView candidate set and its ISIN occurs in the EIX file. Company names are resolved from candle metadata when ranking pages provide only a ticker. The Rumors sheet gathers ticker-specific Yahoo Finance news, with Benzinga and wallstreetONLINE coverage where available; each item keeps its publisher and article link. News is sorted newest first and duplicate links are removed.
 
-**Display currency:** On first launch, the app asks an HTTPS IP-country service for the public IP country and selects its currency when it is among the 30 currencies supported by the European Central Bank (ECB) reference feed; otherwise it starts in EUR. It does not request GPS or device-location permission. Choose another currency at any time under **Settings → Currency**. The choice is saved. Radar signal prices, ranking-candidate quotes, chart candles and EMA lines, chart inspection values, and imported trade overlays display in that currency. The app fetches the ECB daily XML reference rates, caches them locally for up to seven days, and labels approximate conversions with the ECB rate date. Prices and bars remain in their source currencies in storage. If a necessary rate is unavailable, the affected display shows a dash or waits for rates rather than silently showing a different currency. These conversions are informational and are not quotes on a local exchange.
+**Display currency:** The app starts in EUR. Choose another currency at any time under **Settings → Currency** from the 30 currencies supported by the European Central Bank (ECB) reference feed. The choice is saved. Radar signal prices, ranking-candidate quotes, chart candles and EMA lines, chart inspection values, insider trade details, and imported trade overlays display in that currency. The app fetches the ECB daily XML reference rates, caches them locally for up to seven days, and labels approximate conversions with the ECB rate date. Prices and bars remain in their source currencies in storage. If a necessary rate is unavailable, the affected display shows a dash or waits for rates rather than silently showing a different currency. These conversions are informational and are not quotes on a local exchange.
 
 On startup, Radar loads saved signals from its local database, then displays only those that pass the current EIX and candidate check. The table can remain empty until the EIX file and TradingView candidates have loaded. When a visible saved signal row appears, an asynchronous task checks for that symbol's minute bars in SQLite and requests Yahoo bars only when none are stored, with a 15-minute retry limit and shared rate-limit cooldown. Independent candidate discovery continues in the background so an empty signal list can still gain new detections. Its full 16-symbol pass is spread across minute-spaced batches to limit Yahoo requests, and source telemetry reports its provider status without a startup progress panel.
 
