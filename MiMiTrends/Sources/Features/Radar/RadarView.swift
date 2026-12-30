@@ -222,6 +222,7 @@ struct RadarView: View {
             companyNames: radarCompanyNames,
             companyMetadata: companyMetadata,
             insiderTrades: insiderTrades,
+            insiderFilterMessage: insiderFilterMessage,
             instrumentISINs: historyInstrumentISINs.merging(marketCycle?.instrumentISINs ?? [:]) { _, new in new },
             midpoints: venueQuotes.merging(brokerEnabled ? brokerQuotes : [:]) { $0.time > $1.time ? $0 : $1 },
             currencyRates: currencyRates,
@@ -245,18 +246,6 @@ struct RadarView: View {
         .overlay {
             if !isHistoryLoading && marketCycle == nil && visibleSignals.isEmpty {
                 RadarActivityBanner(activity: .loadingRankings(previousCount: nil))
-                    .padding()
-                    .allowsHitTesting(false)
-            }
-        }
-        .overlay(alignment: .top) {
-            if let message = insiderFilterMessage {
-                Text(message)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(.quaternary, in: Capsule())
                     .padding()
                     .allowsHitTesting(false)
             }

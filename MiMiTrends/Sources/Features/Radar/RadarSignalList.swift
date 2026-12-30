@@ -14,6 +14,7 @@ struct RadarSignalList: View {
     let companyNames: [String: String]
     let companyMetadata: [String: RadarCompanyMetadata]
     let insiderTrades: [String: [InsiderTrade]]
+    let insiderFilterMessage: String?
     let instrumentISINs: [String: String]
     let midpoints: [String: RadarMidpoint]
     let currencyRates: DisplayCurrencyRates?
@@ -118,6 +119,12 @@ struct RadarSignalList: View {
                 .font(.footnote)
                 .foregroundStyle(tableColor(.signalMutedText))
                 .lineLimit(1)
+            if let insiderFilterMessage {
+                Text(insiderFilterMessage)
+                    .font(.footnote)
+                    .foregroundStyle(tableColor(.signalMutedText))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if let errorMessage {
                 Text(errorMessage).font(.footnote).foregroundStyle(tableColor(.fall))
             }
