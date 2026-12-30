@@ -57,6 +57,7 @@ extension RadarView {
                     enabledProviders: enabledProviders, retainedSymbols: retained)
                 guard !Task.isCancelled else { return }
                 verifiedEIXSymbols = await marketScanner.verifiedEIXSymbols()
+                eixSupportedInsiderSymbols = await marketScanner.eixSupportedSymbols()
                 let identitiesChanged = marketCycle?.instrumentISINs != discovered.instrumentISINs
                 if marketCycle == nil { marketCycle = discovered }
                 let scan = await marketScanner.scanCandles(discovered,

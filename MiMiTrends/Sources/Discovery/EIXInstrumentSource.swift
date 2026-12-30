@@ -130,3 +130,26 @@ struct EIXInstrumentSource: Sendable {
 }
 
 enum EIXSourceError: Error { case missingFile, incompleteFile(count: Int), invalidResponse }
+
+/// Matches insider tickers to the full listing directory, independently of the Radar scan pool.
+/// Unknown mappings stay hidden: an unverified ticker must not look like an actionable Radar row.
+enum RadarInsiderEIXFilter {
+    static func normalized(_ symbol: String) -> String {
+        symbol.trimmingCharacters(in: .whitespacesAndNewlines)
+            .uppercased().replacing(".", with: "-")
+    }
+
+    static func supportedSymbols(symbolISINs: [String: String], availableISINs: Set<String>) -> Set<String> {
+        let available = Set(availableISINs.map {
+            $0.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        })
+        return Set(symbolISINs.compactMap { symbol, isin in
+            available.contains(isin.trimmingCharacters(in: .whitespacesAndNewlines).uppercased())
+                ? normalized(symbol) : nil
+        })
+    }
+
+    static func isSupported(_ symbol: String, supported: Set<String>) -> Bool {
+        supported.contains(normalized(symbol))
+    }
+}

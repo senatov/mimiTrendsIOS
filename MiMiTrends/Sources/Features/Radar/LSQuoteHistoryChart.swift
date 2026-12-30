@@ -3,6 +3,8 @@ import SwiftUI
 
 struct LSQuoteHistoryChart: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(RadarTableColorStore.self) private var palette: RadarTableColorStore?
     private var ink: RadarTextPalette { RadarTextPalette(dark: scheme == .dark, colors: palette) }
 
@@ -56,8 +58,8 @@ struct LSQuoteHistoryChart: View {
             ?? visibleObservations.last
     }
 
-    private var availableRanges: [RadarChartRange] { [.latest, .oneHour, .threeHours, .oneDay] }
-    private var effectiveRange: RadarChartRange { availableRanges.contains(range) ? range : .oneDay }
+    private var availableRanges: [RadarChartRange] { [.latest, .thirtyMinutes] }
+    private var effectiveRange: RadarChartRange { availableRanges.contains(range) ? range : .thirtyMinutes }
 
     private var rangeBinding: Binding<RadarChartRange> {
         Binding(get: { effectiveRange }, set: { range = $0 })
@@ -91,7 +93,7 @@ struct LSQuoteHistoryChart: View {
                     Label("EMA 21", systemImage: "line.diagonal").foregroundStyle(ink.purple)
                     Label("Trend 30", systemImage: "line.diagonal").foregroundStyle(ink.secondary)
                     Spacer(minLength: 2)
-                    Text("Volume unavailable")
+                    Text("Volume unavailable · saved L&S history: 30 min max")
                         .foregroundStyle(ink.secondary)
                 }
                 .font(.footnote)
@@ -117,7 +119,13 @@ struct LSQuoteHistoryChart: View {
             #endif
         }
         .trendsPanel()
-        .task(id: "\(symbol)|\(refreshID)|\(range.rawValue)") { await loadHistory() }
+        .task(id: "\(symbol)|\(refreshID)|\(range.rawValue)|\(scenePhase)") {
+            guard scenePhase == .active else { return }
+            repeat {
+                await loadHistory()
+                do { try await Task.sleep(for: .seconds(30)) } catch { return }
+            } while !Task.isCancelled
+        }
         .onChange(of: symbol) { _, _ in clearCursor() }
         .onChange(of: range) { _, _ in clearCursor() }
     }
@@ -175,11 +183,9 @@ struct LSQuoteHistoryChart: View {
     }
 
     private var quoteChart: some View {
-        Chart {
-            if let signal, let first = visibleObservations.first,
-               let last = visibleObservations.last,
-               signal.signalEpochMillis >= first.observedAtMillis,
-               signal.signalEpochMillis <= last.observedAtMillis + 90_000 {
+        let ema9 = quoteEMA(period: 9)
+        return Chart {
+            if let signal, let first = visibleObservations.first, signalIsVisible(signal) {
                 let minutes = Int(signal.signalWindowLabel.prefix { $0.isNumber }) ?? 1
                 let signalEnd = Date(timeIntervalSince1970: Double(signal.signalEpochMillis) / 1_000)
                 let signalStart = max(
@@ -197,16 +203,17 @@ struct LSQuoteHistoryChart: View {
                     .foregroundStyle(.orange.opacity(0.65))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [5, 3]))
             }
-            ForEach(Array(visibleObservations.enumerated()), id: \.offset) { _, quote in
+            ForEach(Array(visibleObservations.enumerated()), id: \.offset) { index, quote in
                 let date = quoteDateValue(quote)
-                LineMark(x: .value("Time", date), y: .value("Bid", quote.bid), series: .value("Side", "Bid"))
+                let segment = ema9.indices.contains(index) ? ema9[index].segment : 0
+                LineMark(x: .value("Time", date), y: .value("Bid", quote.bid), series: .value("Side", "Bid · \(segment)"))
                     .foregroundStyle(.teal)
                     .lineStyle(StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
-                LineMark(x: .value("Time", date), y: .value("Ask", quote.ask), series: .value("Side", "Ask"))
+                LineMark(x: .value("Time", date), y: .value("Ask", quote.ask), series: .value("Side", "Ask · \(segment)"))
                     .foregroundStyle(.orange)
                     .lineStyle(StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
             }
-            ForEach(quoteEMA(period: 9)) { point in
+            ForEach(ema9) { point in
                 LineMark(x: .value("Time", point.date), y: .value("Quote EMA 9", point.value),
                          series: .value("Overlay", "EMA 9 · \(point.segment)"))
                     .foregroundStyle(.blue)
@@ -285,13 +292,24 @@ struct LSQuoteHistoryChart: View {
             RoundedRectangle(cornerRadius: 9, style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.7)
         }
-        .animation(.easeInOut(duration: 0.22), value: visibleObservations.map(\.observedAtMillis))
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: visibleObservations.map(\.observedAtMillis))
+    }
+
+    private func signalIsVisible(_ signal: ScanResult) -> Bool {
+        guard let first = visibleObservations.first, let last = visibleObservations.last else { return false }
+        return signal.signalEpochMillis >= first.observedAtMillis &&
+            signal.signalEpochMillis <= last.observedAtMillis + 90_000
+    }
+
+    private var visibleSignalPrice: Double? {
+        guard let signal, signalIsVisible(signal) else { return nil }
+        return signal.signalPrice
     }
 
     private var priceDomain: ClosedRange<Double> {
         let values = (visibleObservations.flatMap { [$0.bid, $0.ask] } +
             quoteEMA(period: 9).map(\.value) + quoteEMA(period: 21).map(\.value) +
-            quoteTrend30.map(\.value) + [signal?.signalPrice].compactMap { $0 }).filter { $0.isFinite }
+            quoteTrend30.map(\.value) + [visibleSignalPrice].compactMap { $0 }).filter { $0.isFinite }
         let low = values.min() ?? 0
         let high = values.max() ?? (low + 1)
         let padding = max((high - low) * 0.12, abs(high) * 0.001)
@@ -344,11 +362,11 @@ struct LSQuoteHistoryChart: View {
     private func loadHistory() async {
         do {
             let requestedSymbol = symbol
-            let requestedRange = range
+            let requestedRange = effectiveRange
             let loaded = try await Task.detached(priority: .userInitiated) {
                 let store = try MarketQuoteStore(url: MarketQuoteStore.defaultURL())
                 let now = Int64(Date().timeIntervalSince1970 * 1_000)
-                let seconds = min(requestedRange.seconds ?? 3_600, 72 * 3_600)
+                let seconds = requestedRange.seconds ?? 30 * 60
                 return try await store.loadLS(sinceMillis: now - seconds * 1_000)
                     .filter { "LS:" + $0.instrumentID == requestedSymbol }
                     .sorted { $0.observedAtMillis < $1.observedAtMillis }
@@ -356,6 +374,8 @@ struct LSQuoteHistoryChart: View {
             guard !Task.isCancelled else { return }
             observations = loaded
             errorMessage = nil
+        } catch is CancellationError {
+            return
         } catch {
             observations = []
             errorMessage = "The saved Lang & Schwarz samples could not be read."

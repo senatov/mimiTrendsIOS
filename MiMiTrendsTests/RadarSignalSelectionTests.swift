@@ -4,16 +4,17 @@ import XCTest
 final class RadarSignalSelectionTests: XCTestCase {
     func testSparklineUsesOnlyRealMinuteClosesBeforeEvent() throws {
         let eventSecond: Int64 = 3_600
-        let bars = [2_700, 2_760, 3_000, 3_480, 3_540, 3_600, 3_660].enumerated().map { index, minute in
+        let bars = [2_100, 2_760, 3_000, 3_480, 3_540, 3_600, 3_660].enumerated().map { index, minute in
             MinuteBar(symbol: "SAP.DE", minuteEpochSeconds: Int64(minute),
                       open: Double(100 + index), high: Double(100 + index),
                       low: Double(100 + index), close: Double(100 + index), volume: 100)
         }
         let series = try XCTUnwrap(RadarSparklineSeries(bars: bars, eventMillis: eventSecond * 1_000))
-        XCTAssertEqual(series.points.map(\.minute), [2_700, 2_760, 3_000, 3_480, 3_540, 3_600])
+        XCTAssertEqual(series.points.map(\.minute), [2_100, 2_760, 3_000, 3_480, 3_540, 3_600])
         XCTAssertEqual(series.highlightStart(at: eventSecond - 120), 3)
         XCTAssertNil(series.highlightStart(at: eventSecond))
-        XCTAssertNil(RadarSparklineSeries(bars: Array(bars.prefix(5)), eventMillis: eventSecond * 1_000))
+        XCTAssertEqual(try XCTUnwrap(RadarSparklineSeries(bars: Array(bars.prefix(5)), eventMillis: eventSecond * 1_000)).points.last?.minute, 3_540)
+        XCTAssertNil(RadarSparklineSeries(bars: Array(bars.suffix(4)), eventMillis: eventSecond * 1_000))
         XCTAssertEqual(series.changePercent, 5, accuracy: 0.001)
     }
 

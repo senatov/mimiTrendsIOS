@@ -3,6 +3,7 @@ import SwiftUI
 
 struct RadarChartPlot: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(RadarTableColorStore.self) private var palette: RadarTableColorStore?
     private var ink: RadarTextPalette { RadarTextPalette(dark: scheme == .dark, colors: palette) }
 
@@ -21,6 +22,7 @@ struct RadarChartPlot: View {
     @State private var cursorPinned = false
     @State private var plotWidth: CGFloat = 800
     @State private var tradeAnchors: [String: CGPoint] = [:]
+    private let axisLabelWidth: CGFloat = 84
 
     private var timeline: RadarChartTimeline { RadarChartTimeline(bars: data.bars) }
 
@@ -76,13 +78,13 @@ struct RadarChartPlot: View {
                 ForEach(data.fastEMA) { point in
                     LineMark(x: .value("Minute", timeline.position(point.minuteEpochSeconds)),
                              y: .value("EMA 9 depth", point.value),
-                             series: .value("Overlay segment", "EMA 9 depth"))
+                             series: .value("Overlay segment", "EMA 9 depth · \(point.segment)"))
                         .foregroundStyle(RadarCandleVisualStyle.fastLine.opacity(0.15))
                         .lineStyle(StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round))
                     LineMark(
                         x: .value("Minute", timeline.position(point.minuteEpochSeconds)),
                         y: .value("EMA 9", point.value),
-                        series: .value("Overlay segment", "EMA 9")
+                        series: .value("Overlay segment", "EMA 9 · \(point.segment)")
                     )
                     .foregroundStyle(RadarCandleVisualStyle.fastLine)
                     .lineStyle(StrokeStyle(lineWidth: 1.9, lineCap: .round, lineJoin: .round))
@@ -90,13 +92,13 @@ struct RadarChartPlot: View {
                 ForEach(data.slowEMA) { point in
                     LineMark(x: .value("Minute", timeline.position(point.minuteEpochSeconds)),
                              y: .value("EMA 21 depth", point.value),
-                             series: .value("Overlay segment", "EMA 21 depth"))
+                             series: .value("Overlay segment", "EMA 21 depth · \(point.segment)"))
                         .foregroundStyle(RadarCandleVisualStyle.slowLine.opacity(0.15))
                         .lineStyle(StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round))
                     LineMark(
                         x: .value("Minute", timeline.position(point.minuteEpochSeconds)),
                         y: .value("EMA 21", point.value),
-                        series: .value("Overlay segment", "EMA 21")
+                        series: .value("Overlay segment", "EMA 21 · \(point.segment)")
                     )
                     .foregroundStyle(RadarCandleVisualStyle.slowLine)
                     .lineStyle(StrokeStyle(lineWidth: 1.9, lineCap: .round, lineJoin: .round))
@@ -138,6 +140,8 @@ struct RadarChartPlot: View {
                             Text(price.formatted(.currency(code: displayCurrency).precision(.fractionLength(2))))
                                 .font(.footnote.monospacedDigit())
                                 .foregroundStyle(ink.secondary)
+                                .frame(width: axisLabelWidth, alignment: .trailing)
+                                .minimumScaleFactor(0.8)
                         }
                     }
                 }
@@ -157,7 +161,7 @@ struct RadarChartPlot: View {
                 }
             }
             .frame(height: priceHeight)
-            .animation(.easeInOut(duration: 0.24), value: data.bars.map(\.minuteEpochSeconds))
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.24), value: data.bars.map(\.minuteEpochSeconds))
             .padding(.top, RadarTradeCardOverlay.railHeight(count: visibleTrades.count, width: plotWidth))
             .background {
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -187,6 +191,7 @@ struct RadarChartPlot: View {
             .font(.caption)
 
             if data.bars.contains(where: { $0.volumeStatus.isReliable }) {
+                // The price plot above owns the shared time axis; only the volume Y axis is repeated.
                 Chart {
                     ForEach(data.bars.filter { $0.volumeStatus.isReliable }, id: \.minuteEpochSeconds) { bar in
                         BarMark(
@@ -200,7 +205,22 @@ struct RadarChartPlot: View {
                     }
                 }
                 .chartXScale(domain: timeline.domain)
-            .chartXAxis { timelineAxis }
+                .chartXAxis(.hidden)
+                .chartYAxis {
+                    AxisMarks(position: .trailing, values: .automatic(desiredCount: 2)) { value in
+                        AxisGridLine().foregroundStyle(.secondary.opacity(0.16))
+                        AxisTick()
+                        AxisValueLabel {
+                            if let volume = value.as(Double.self) {
+                                Text(volume.formatted(.number.notation(.compactName)))
+                                    .font(.footnote.monospacedDigit())
+                                    .foregroundStyle(ink.secondary)
+                                    .frame(width: axisLabelWidth, alignment: .trailing)
+                                    .minimumScaleFactor(0.8)
+                            }
+                        }
+                    }
+                }
                 .chartOverlay { proxy in
                     RadarChartCursorOverlay(
                         proxy: proxy, bars: data.bars, timeline: timeline, readsPrice: false,

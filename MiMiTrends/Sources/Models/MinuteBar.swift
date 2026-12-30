@@ -1,3 +1,5 @@
+import Foundation
+
 struct MinuteBar: Codable, Equatable, Sendable {
     let symbol: String
     let minuteEpochSeconds: Int64
@@ -13,6 +15,11 @@ struct MinuteBar: Codable, Equatable, Sendable {
     /// Uses the exchange-suffix mapping from MarketCandidateFilter.
     static func defaultCurrency(for symbol: String) -> String {
         MarketCandidateFilter.expectedCurrency(for: symbol) ?? "USD"
+    }
+
+    private static func normalizedCurrency(_ currency: String?, for symbol: String) -> String {
+        let normalized = currency?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() ?? ""
+        return normalized.isEmpty ? defaultCurrency(for: symbol).uppercased() : normalized
     }
 
     init(
@@ -34,7 +41,7 @@ struct MinuteBar: Codable, Equatable, Sendable {
         self.close = close
         self.volume = volume
         self.volumeStatus = volumeStatus
-        self.currency = currency ?? Self.defaultCurrency(for: symbol)
+        self.currency = Self.normalizedCurrency(currency, for: symbol)
     }
 
     /// Decodes bars written before the `currency` field existed, deriving it from the symbol.
@@ -48,8 +55,9 @@ struct MinuteBar: Codable, Equatable, Sendable {
         close = try container.decode(Double.self, forKey: .close)
         volume = try container.decode(Double.self, forKey: .volume)
         volumeStatus = try container.decode(VolumeStatus.self, forKey: .volumeStatus)
-        currency = try container.decodeIfPresent(String.self, forKey: .currency)
-            ?? Self.defaultCurrency(for: symbol)
+        currency = Self.normalizedCurrency(
+            try container.decodeIfPresent(String.self, forKey: .currency), for: symbol
+        )
     }
 
     var isValid: Bool {

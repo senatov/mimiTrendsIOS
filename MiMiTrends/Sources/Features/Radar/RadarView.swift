@@ -21,12 +21,24 @@ struct RadarView: View {
     @State var watchRows: [ScanResult] = []
     @State var recentSignals: [ScanResult] = []
     @State var verifiedEIXSymbols: Set<String> = []
+    @State var eixSupportedInsiderSymbols: Set<String> = []
     @State var historyInstrumentISINs: [String: String] = [:]
     @State private var historyRefreshGeneration = 0
     @State private var hasLoadedHistory = false
     @State var companyMetadata: [String: RadarCompanyMetadata] = [:]
+    var visibleInsiderTrades: [InsiderTrade] {
+        InsiderMonitor.shared.trades.filter {
+            RadarInsiderEIXFilter.isSupported($0.symbol, supported: eixSupportedInsiderSymbols)
+        }
+    }
     var insiderTrades: [String: [InsiderTrade]] {
-        Dictionary(grouping: InsiderMonitor.shared.trades, by: \.symbol)
+        Dictionary(grouping: visibleInsiderTrades, by: \.symbol)
+    }
+    var insiderFilterMessage: String? {
+        guard !InsiderMonitor.shared.trades.isEmpty, insiderTrades.isEmpty else { return nil }
+        return eixSupportedInsiderSymbols.isEmpty
+            ? "Insider rows hidden until EIX verification is available"
+            : "No insider rows match the current EIX directory"
     }
     @State var companyMetadataService = RadarCompanyMetadataService()
     @State private var selectedSignal: ScanResult?
@@ -151,7 +163,7 @@ struct RadarView: View {
     var visibleSignals: [ScanResult] {
         var rows = shortlist
         var seen = Set(rows.map(\.symbol))
-        for trade in InsiderMonitor.shared.trades where seen.insert(trade.symbol).inserted {
+        for trade in visibleInsiderTrades where seen.insert(trade.symbol).inserted {
             rows.append(trade.disclosureRow)
         }
         return rows
@@ -233,6 +245,18 @@ struct RadarView: View {
         .overlay {
             if !isHistoryLoading && marketCycle == nil && visibleSignals.isEmpty {
                 RadarActivityBanner(activity: .loadingRankings(previousCount: nil))
+                    .padding()
+                    .allowsHitTesting(false)
+            }
+        }
+        .overlay(alignment: .top) {
+            if let message = insiderFilterMessage {
+                Text(message)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(.quaternary, in: Capsule())
                     .padding()
                     .allowsHitTesting(false)
             }

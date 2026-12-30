@@ -15,7 +15,9 @@ struct RadarSparklineSeries: Sendable {
             $0.isValid && $0.minuteEpochSeconds >= eventSecond - 45 * 60 &&
                 $0.minuteEpochSeconds <= eventSecond
         }.sorted { $0.minuteEpochSeconds < $1.minuteEpochSeconds }
-        guard selected.count >= 3, selected.last?.minuteEpochSeconds == eventSecond else { return nil }
+        guard selected.count >= 3, let first = selected.first, let last = selected.last,
+              first.minuteEpochSeconds <= eventSecond - 25 * 60,
+              eventSecond - last.minuteEpochSeconds <= 90 else { return nil }
         points = selected.map { Point(minute: $0.minuteEpochSeconds, close: $0.close) }
     }
 
@@ -86,7 +88,6 @@ actor RadarSparklineHistory {
            let bars = try? await store.loadRecentMinuteBars(
                symbol: symbol, fromEpochSeconds: eventSecond - 45 * 60,
                throughEpochSeconds: eventSecond, limit: 46),
-           bars.first.map({ $0.minuteEpochSeconds <= eventSecond - 25 * 60 }) == true,
            let series = RadarSparklineSeries(bars: bars, eventMillis: eventMillis) {
             return series
         }

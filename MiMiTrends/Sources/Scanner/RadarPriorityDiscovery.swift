@@ -125,6 +125,20 @@ extension MarketRadarScanner {
         }
     }
 
+    /// Full-directory EIX support for insider rows; unlike verifiedEIXSymbols this is not pool-scoped.
+    func eixSupportedSymbols() async -> Set<String> {
+        await TradeHistoryWatchlist.shared.ensureListingDirectory()
+        let directory = await TradeHistoryWatchlist.shared.listingSymbolISINs()
+        let availableISINs = availableEIXISINs()
+        let supported = RadarInsiderEIXFilter.supportedSymbols(
+            symbolISINs: directory, availableISINs: availableISINs)
+        if supported.isEmpty || directory.isEmpty || availableISINs.isEmpty {
+            AppDiagnostics.shared.record(.warning, "Radar", "insider-eix-filter-unavailable",
+                "directory=\(directory.count) eix=\(availableISINs.count) supported=\(supported.count)")
+        }
+        return supported
+    }
+
     func loadRecentPurchases(candidates: [RadarCompanyCandidate],
                              useTradingView: Bool) async -> TradeHistoryWatchlist.Snapshot {
         do {

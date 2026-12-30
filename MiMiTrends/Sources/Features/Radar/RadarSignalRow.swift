@@ -210,7 +210,7 @@ struct RadarSignalRow: View {
             let anchor = signal.signalPrice.formatted(.number.precision(.fractionLength(2)))
             let close = signal.price.formatted(.number.precision(.fractionLength(2)))
             let recent = signal.recentTurnover.map {
-                " Last 30-minute turnover: \($0.formatted(.currency(code: signal.priceCurrency ?? "USD")))."
+                " Last 30-minute turnover: \($0.formatted(.currency(code: signal.priceCurrency ?? MinuteBar.defaultCurrency(for: signal.symbol))))."
             } ?? ""
             return "Rise over \(signal.signalWindowLabel): \(signal.windowChangePercent.formatted(.number.precision(.fractionLength(2))))%. Anchor close: \(anchor); event close: \(close).\(recent) High volatility; check current liquidity."
         }
@@ -224,7 +224,7 @@ struct RadarSignalRow: View {
             " Anchor close \($0.close.formatted(.number.precision(.fractionLength(2))))."
         } ?? ""
         let turnover = signal.recentTurnover.map {
-            " 30-minute turnover \($0.formatted(.currency(code: signal.priceCurrency ?? "USD")))."
+            " 30-minute turnover \($0.formatted(.currency(code: signal.priceCurrency ?? MinuteBar.defaultCurrency(for: signal.symbol))))."
         } ?? ""
         return "\(eventLabel) · \(time) · \(direction) candle. Open \(candle.open), high \(candle.high), low \(candle.low), close \(candle.close), volume \(Int(candle.volume)).\(anchor)\(turnover)"
     }

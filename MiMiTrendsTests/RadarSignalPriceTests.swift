@@ -63,6 +63,19 @@ final class RadarSignalPriceTests: XCTestCase {
         XCTAssertEqual(signal.eventCandle, end)
     }
 
+    func testSignalUsesEventBarCurrencyInsteadOfSymbolSuffixGuess() {
+        let start = MinuteBar(symbol: "NESN.SW", minuteEpochSeconds: nowSeconds - 60,
+                              open: 100, high: 101, low: 99, close: 100, volume: 10, currency: "CHF")
+        let end = MinuteBar(symbol: "NESN.SW", minuteEpochSeconds: nowSeconds,
+                            open: 100, high: 102, low: 99, close: 101, volume: 10, currency: "CHF")
+        let signal = MarketSignalFactory.make(
+            symbol: "NESN.SW", bars: [start, end], start: start, end: end,
+            eventBarCount: 2, changePercent: 1, source: "Sustained rise",
+            displayPrice: end.close, nowEpochSeconds: nowSeconds
+        )
+        XCTAssertEqual(signal.priceCurrency, "CHF")
+    }
+
     private func makeSignal() -> ScanResult {
         let start = MinuteBar(symbol: "AAPL", minuteEpochSeconds: nowSeconds - 60,
                               open: 330.0, high: 330.1, low: 329.9, close: 330.0, volume: 1_000)

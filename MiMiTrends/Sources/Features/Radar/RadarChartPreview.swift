@@ -17,7 +17,7 @@ struct RadarChartPreview: View {
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var allBars: [MinuteBar] = []
-    @State private var minuteProvider = "Saved Yahoo"
+    @State private var minuteProvider = "Saved"
     @State private var yahooMinutes: (symbol: String, date: Date, bars: [MinuteBar])?
     @State private var dailyProvider = ""
     @State private var dailyBars: [MinuteBar] = []
@@ -46,15 +46,26 @@ struct RadarChartPreview: View {
 
     private var chartSignalEntryPrice: Double? {
         guard let chartSignal else { return nil }
-        let source = chartSignal.priceCurrency ?? RadarChartCurrency.source(for: symbol)
+        let source = chartSignal.priceCurrency ?? MinuteBar.defaultCurrency(for: symbol)
         return source == displayCurrency
             ? chartSignal.signalPrice
             : currencyRates?.convert(chartSignal.signalPrice, from: source, to: displayCurrency)
     }
 
+    private var chartEventBar: MinuteBar? {
+        let event = chartSignal?.eventCandle ?? allBars.first(where: {
+            $0.minuteEpochSeconds == (chartSignal?.signalEpochMillis ?? 0) / 1_000
+        })
+        guard let event else { return nil }
+        if let converted = convertedBars?.first(where: { $0.minuteEpochSeconds == event.minuteEpochSeconds }) {
+            return converted
+        }
+        return RadarChartCurrency.bars([event], to: displayCurrency, rates: currencyRates)?.first
+    }
+
     private var convertedBars: [MinuteBar]? {
         let source = range.usesDailyBars ? (dailySymbol == symbol ? dailyBars : []) : allBars
-        return RadarChartCurrency.bars(source, from: sourceCurrency, to: displayCurrency, rates: currencyRates)
+        return RadarChartCurrency.bars(source, to: displayCurrency, rates: currencyRates)
     }
 
     private var range: RadarChartRange {
@@ -94,14 +105,18 @@ struct RadarChartPreview: View {
                 do { try await Task.sleep(for: .seconds(30)) } catch { return }
             } while !Task.isCancelled
         }
-        .task(id: "daily|\(symbol)|\(range.rawValue)|\(providersReady)|\(yahooEnabled)|\(providerRevision)") {
-            if providersReady { await loadDailyBarsIfNeeded() }
+        .task(id: "daily|\(symbol)|\(range.rawValue)|\(providersReady)|\(yahooEnabled)|\(providerRevision)|\(refreshID)|\(scenePhase)") {
+            guard scenePhase == .active, range.usesDailyBars, providersReady else { return }
+            repeat {
+                await loadDailyBarsIfNeeded()
+                do { try await Task.sleep(for: .seconds(15 * 60)) } catch { return }
+            } while !Task.isCancelled
         }
         .task(id: "trades|\(symbol)|\(companyName)") { await loadImportedTrades() }
         .onChange(of: symbol) { _, _ in
             showingSignalFocus = true
             allBars = []
-            minuteProvider = "Saved Yahoo"
+            minuteProvider = "Saved"
         }
     }
 
@@ -113,10 +128,8 @@ struct RadarChartPreview: View {
             RadarChartHeader(
                 symbol: symbol, companyName: companyName, metadata: companyMetadata,
                 signal: chartSignal,
-                eventBar: chartSignal?.eventCandle ?? allBars.first(where: {
-                    $0.minuteEpochSeconds == (chartSignal?.signalEpochMillis ?? 0) / 1_000
-                }),
-                lastBar: data.bars.last, rates: currencyRates,
+                eventBar: chartEventBar,
+                lastBar: data.bars.last, provider: chartProvider, rates: currencyRates,
                 currency: displayCurrency,
                 hasTrades: hasChart && !data.visibleTrades(trades).isEmpty,
                 focusAvailable: hasChart && data.canFocus,
@@ -184,7 +197,9 @@ struct RadarChartPreview: View {
         displayCurrency
     }
 
-    private var sourceCurrency: String { RadarChartCurrency.source(for: symbol) }
+    private var chartProvider: String {
+        range.usesDailyBars ? (dailyProvider.isEmpty ? "Saved" : dailyProvider) : minuteProvider
+    }
 
     private func loadBars() async {
         let requestedSymbol = symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
@@ -194,27 +209,33 @@ struct RadarChartPreview: View {
         }
         if range == .trades && tradeHistoryBounds == nil { allBars = []; return }
         isLoading = true
+        defer { isLoading = false }
         errorMessage = nil
         do {
+            let now = Int64(Date().timeIntervalSince1970)
             let historyBounds = range == .trades ? tradeHistoryBounds : nil
             let loaded = try await Task.detached(priority: .userInitiated) {
                 let store = try MarketBarStore(url: MarketBarStore.defaultURL())
                 return try await store.loadRecentMinuteBars(
                     symbol: requestedSymbol,
                     fromEpochSeconds: historyBounds?.lowerBound ?? 0,
-                    throughEpochSeconds: historyBounds?.upperBound ?? Int64(Date().timeIntervalSince1970),
+                    throughEpochSeconds: historyBounds?.upperBound ?? now,
                     limit: 2_000
                 )
             }.value
             guard !Task.isCancelled else { return }
             var visibleBars = loaded
-            var provider = "Saved Yahoo"
-            if providersReady, yahooEnabled, range != .trades, !hasBarsInRange(loaded) {
+            var provider = "Saved"
+            if providersReady, yahooEnabled, range != .trades,
+               RadarChartHistory.needsHistory(loaded, range: range, nowEpochSeconds: now) {
                 let fallback = await yahooMinuteHistory(symbol: requestedSymbol)
                 guard !Task.isCancelled else { return }
-                if hasBarsInRange(fallback) {
-                    visibleBars = fallback
-                    provider = "Yahoo historical"
+                if !fallback.isEmpty {
+                    let merged = RadarChartHistory.merged(saved: loaded, historical: fallback)
+                    visibleBars = merged
+                    if merged.count > loaded.count {
+                        provider = loaded.isEmpty ? "Yahoo historical" : "Saved + Yahoo historical"
+                    }
                 }
             }
             allBars = visibleBars
@@ -228,7 +249,6 @@ struct RadarChartPreview: View {
                 "symbol=\(requestedSymbol) error=\(String(describing: type(of: error)))"
             )
         }
-        isLoading = false
     }
 
     private func hasBarsInRange(_ bars: [MinuteBar]) -> Bool {
@@ -238,7 +258,8 @@ struct RadarChartPreview: View {
     }
 
     private func yahooMinuteHistory(symbol: String) async -> [MinuteBar] {
-        if let cache = yahooMinutes, cache.symbol == symbol, Date().timeIntervalSince(cache.date) < 60 {
+        // Saved candles refresh every 30 seconds; avoid spending Yahoo quota on the same history every minute.
+        if let cache = yahooMinutes, cache.symbol == symbol, Date().timeIntervalSince(cache.date) < 300 {
             return cache.bars
         }
         do {

@@ -11,6 +11,7 @@ struct RadarChartHeader: View {
     let signal: ScanResult?
     let eventBar: MinuteBar?
     let lastBar: MinuteBar?
+    let provider: String
     let rates: DisplayCurrencyRates?
     let currency: String
     let hasTrades: Bool
@@ -21,39 +22,67 @@ struct RadarChartHeader: View {
 
     @State private var showingEvent = false
 
+    private var displayTurnover: Double? {
+        guard let signal, let turnover = signal.recentTurnover else { return nil }
+        let source = signal.priceCurrency ?? MinuteBar.defaultCurrency(for: signal.symbol)
+        return source == currency ? turnover : rates?.convert(turnover, from: source, to: currency)
+    }
+
     var body: some View {
+        #if os(iOS)
         RadarControlStrip {
-            instrumentSummary
-            if let event = eventBar {
-                Button { showingEvent = true } label: {
-                    Image(systemName: "info.circle").frame(minWidth: 44, minHeight: 44)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 10) {
+                    instrumentSummary
+                    eventDetailsButton
+                    Spacer(minLength: 0)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Event candle details")
-                .popover(isPresented: $showingEvent) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        let volume = event.volumeStatus == .missing ? "unavailable" : Int(event.volume).formatted()
-                        let direction = event.close > event.open ? "↑" : event.close < event.open ? "↓" : "→"
-                        let time = Date(timeIntervalSince1970: TimeInterval(event.minuteEpochSeconds))
-                            .formatted(date: .abbreviated, time: .shortened)
-                        Text("Event candle \(time) \(direction) · O \(event.open.formatted(.number.precision(.fractionLength(2)))) · H \(event.high.formatted(.number.precision(.fractionLength(2)))) · L \(event.low.formatted(.number.precision(.fractionLength(2)))) · C \(event.close.formatted(.number.precision(.fractionLength(2)))) · Volume \(volume)")
-                            .font(.body.monospacedDigit())
-                            .foregroundStyle(ink.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityLabel("Event candle \(time), \(direction == "↑" ? "up" : direction == "↓" ? "down" : "flat"). Open \(event.open), high \(event.high), low \(event.low), close \(event.close), volume \(volume)")
-                        if let turnover = signal?.recentTurnover {
-                            Text("30-minute turnover \(turnover.formatted(.currency(code: signal?.priceCurrency ?? "USD")))")
-                                .font(.body.monospacedDigit())
-                                .foregroundStyle(ink.secondary)
-                        }
-                    }
-                    .padding()
-                    .lineLimit(nil)
-                    .frame(width: 320)
+                HStack(spacing: 10) {
+                    chartControls
+                    Spacer(minLength: 0)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        #else
+        RadarControlStrip {
+            instrumentSummary
+            eventDetailsButton
             Spacer(minLength: 0)
             chartControls
+        }
+        #endif
+    }
+
+    @ViewBuilder
+    private var eventDetailsButton: some View {
+        if let event = eventBar {
+            Button { showingEvent = true } label: {
+                Image(systemName: "info.circle").frame(minWidth: 44, minHeight: 44)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Event candle details")
+            .popover(isPresented: $showingEvent) {
+                VStack(alignment: .leading, spacing: 4) {
+                    let volume = event.volumeStatus == .missing ? "unavailable" : Int(event.volume).formatted()
+                    let direction = event.close > event.open ? "↑" : event.close < event.open ? "↓" : "→"
+                    let time = Date(timeIntervalSince1970: TimeInterval(event.minuteEpochSeconds))
+                        .formatted(date: .abbreviated, time: .shortened)
+                    Text("Event candle \(time) \(direction) · O \(event.open.formatted(.number.precision(.fractionLength(2)))) · H \(event.high.formatted(.number.precision(.fractionLength(2)))) · L \(event.low.formatted(.number.precision(.fractionLength(2)))) · C \(event.close.formatted(.number.precision(.fractionLength(2)))) · Volume \(volume)")
+                        .font(.body.monospacedDigit())
+                        .foregroundStyle(ink.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityLabel("Event candle \(time), \(direction == "↑" ? "up" : direction == "↓" ? "down" : "flat"). Open \(event.open), high \(event.high), low \(event.low), close \(event.close), volume \(volume)")
+                    if let turnover = displayTurnover {
+                        Text("30-minute turnover \(turnover.formatted(.currency(code: currency)))")
+                            .font(.body.monospacedDigit())
+                            .foregroundStyle(ink.secondary)
+                    }
+                }
+                .padding()
+                .lineLimit(nil)
+                .frame(width: 320)
+            }
         }
     }
 
@@ -154,7 +183,7 @@ struct RadarChartHeader: View {
                 Text(lastBar.close, format: .currency(code: currency).precision(.fractionLength(2)))
                     .font(.title3.weight(.regular).monospacedDigit())
                     .foregroundStyle(ink.price)
-                status("Saved close", epoch: lastBar.minuteEpochSeconds)
+                status("\(provider) close", epoch: lastBar.minuteEpochSeconds)
             }
         }
     }

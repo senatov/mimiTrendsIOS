@@ -57,6 +57,12 @@ final class RadarChartDataTests: XCTestCase {
         XCTAssertTrue(old.fastEMA.isEmpty)
     }
 
+    func testThirtyMinuteRangeMatchesQuoteRetention() {
+        XCTAssertEqual(RadarChartRange.thirtyMinutes.title, "30M")
+        XCTAssertEqual(RadarChartRange.thirtyMinutes.seconds, 1_800)
+        XCTAssertFalse(RadarChartRange.thirtyMinutes.usesDailyBars)
+    }
+
     func testNearestBarSnapsCursorToActualCandle() {
         let bars = [bar(minute: 1, close: 10), bar(minute: 3, close: 12)]
         let selected = RadarChartData.nearestBar(
@@ -127,6 +133,42 @@ final class RadarChartDataTests: XCTestCase {
         }
         XCTAssertTrue(data.visibleTrades([position(3000, 4000), position(6001, nil)]).isEmpty)
         XCTAssertEqual(data.visibleTrades([position(3000, nil), position(6000, nil)]).count, 2)
+    }
+
+    func testHistoryFallbackChecksCoverageRatherThanOnlyLatestBar() {
+        let now = 10_000 * 60
+        let partial = (9_970...10_000).map { bar(minute: Int64($0), close: 10) }
+        XCTAssertTrue(RadarChartHistory.needsHistory(
+            partial, range: .oneDay, nowEpochSeconds: Int64(now)
+        ))
+        let boundaryOnly = [bar(minute: 9_940, close: 10)]
+        XCTAssertTrue(RadarChartHistory.needsHistory(
+            boundaryOnly, range: .oneHour, nowEpochSeconds: Int64(now)
+        ))
+        XCTAssertFalse(RadarChartHistory.needsHistory(
+            partial, range: .thirtyMinutes, nowEpochSeconds: Int64(now)
+        ))
+        XCTAssertTrue(RadarChartHistory.needsHistory(
+            partial, range: .oneHour, nowEpochSeconds: Int64(now)
+        ))
+        let covered = (8_560...10_000).map { bar(minute: Int64($0), close: 10) }
+        XCTAssertFalse(RadarChartHistory.needsHistory(
+            covered, range: .oneDay, nowEpochSeconds: Int64(now)
+        ))
+        XCTAssertTrue(RadarChartHistory.needsHistory(
+            partial, range: .latest, nowEpochSeconds: Int64(now)
+        ))
+        XCTAssertFalse(RadarChartHistory.needsHistory(
+            Array(covered.suffix(60)), range: .latest, nowEpochSeconds: Int64(now)
+        ))
+    }
+
+    func testHistoryMergePrefersSavedRealtimeBarsAndSorts() {
+        let historical = [bar(minute: 1, close: 10), bar(minute: 2, close: 20)]
+        let saved = [bar(minute: 3, close: 30), bar(minute: 2, close: 99)]
+        let merged = RadarChartHistory.merged(saved: saved, historical: historical)
+        XCTAssertEqual(merged.map(\.minuteEpochSeconds), [60, 120, 180])
+        XCTAssertEqual(merged.map(\.close), [10, 99, 30])
     }
 
     private func bar(minute: Int64, close: Double) -> MinuteBar {

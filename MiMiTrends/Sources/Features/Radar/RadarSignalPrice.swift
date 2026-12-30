@@ -11,7 +11,7 @@ enum RadarSignalPrice {
         if signal.isDisclosure {
             return Presentation(text: "—", explanation: "Open trade details for the reported transaction price.", convertedAmount: nil)
         }
-        let sourceCurrency = signal.priceCurrency ?? "USD"
+        let sourceCurrency = signal.priceCurrency ?? MinuteBar.defaultCurrency(for: signal.symbol)
         let displayed = signal.currentPrice ?? signal.price
         let sourcePrice = displayed.formatted(.currency(code: sourceCurrency))
         let eventPrice = signal.price.formatted(.currency(code: sourceCurrency))

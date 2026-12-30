@@ -33,7 +33,7 @@ enum MarketSignalFactory {
         return ScanResult(
             symbol: symbol,
             price: displayPrice,
-            priceCurrency: symbol.uppercased().hasSuffix(".DE") ? "EUR" : "USD",
+            priceCurrency: end.currency,
             anomalyScore: anomalyScore,
             priceAnomaly: nil,
             volumeAnomaly: nil,

@@ -279,6 +279,8 @@ actor MarketRadarScanner {
         Set(Self.eixCandidates(discoveredCompanies, availableISINs: eixISINs).map(\.symbol))
     }
 
+    func availableEIXISINs() -> Set<String> { eixISINs }
+
     static func interleave(_ first: [String], _ second: [String], limit: Int) -> [String] {
         var result: [String] = []
         var seen = Set<String>()

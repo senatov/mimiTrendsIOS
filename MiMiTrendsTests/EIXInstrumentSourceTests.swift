@@ -64,6 +64,51 @@ final class EIXInstrumentSourceTests: XCTestCase {
         }
     }
 
+    func testInsiderFilterUsesFullDirectoryAndFailsClosed() {
+        let mappings = [
+            "SMALL": "US0000000001",
+            "BRK-B": "US0000000002",
+            "SAP-DE": "DE0000000003",
+            "UNSUPPORTED": "US0000000004"
+        ]
+        let supported = RadarInsiderEIXFilter.supportedSymbols(
+            symbolISINs: mappings,
+            availableISINs: ["US0000000001", "US0000000002", "DE0000000003"]
+        )
+        XCTAssertEqual(supported, ["SMALL", "BRK-B", "SAP-DE"])
+        XCTAssertTrue(RadarInsiderEIXFilter.isSupported(" brk.b ", supported: supported))
+        XCTAssertFalse(RadarInsiderEIXFilter.isSupported("UNSUPPORTED", supported: supported))
+        XCTAssertFalse(RadarInsiderEIXFilter.isSupported("UNKNOWN", supported: supported))
+        XCTAssertFalse(RadarInsiderEIXFilter.isSupported("SAP", supported: supported))
+        XCTAssertTrue(RadarInsiderEIXFilter.supportedSymbols(
+            symbolISINs: mappings, availableISINs: []
+        ).isEmpty)
+        XCTAssertTrue(RadarInsiderEIXFilter.supportedSymbols(
+            symbolISINs: [:], availableISINs: ["US0000000001"]
+        ).isEmpty)
+    }
+
+    func testListingMappingsDropConflictsAndHonorBrokerOverride() {
+        var german = TradingViewVolatilitySource.ListingDirectory()
+        german.symbolsByISIN = ["DE0000000001": "SAP.DE", "US0000000001": "DUP"]
+        var us = TradingViewVolatilitySource.ListingDirectory()
+        us.symbolsByISIN = ["US0000000002": "DUP", "US0000000003": "ORCL"]
+        let mappings = TradeHistoryWatchlist.listingMappings(german: german, us: us, brokerSymbols: [:])
+        XCTAssertEqual(mappings["SAP-DE"], "DE0000000001")
+        XCTAssertEqual(mappings["ORCL"], "US0000000003")
+        XCTAssertNil(mappings["DUP"])
+        let overridden = TradeHistoryWatchlist.listingMappings(
+            german: german, us: us, brokerSymbols: ["US0000000002": "DUP"]
+        )
+        XCTAssertEqual(overridden["DUP"], "US0000000002")
+        let brokerOnly = TradeHistoryWatchlist.listingMappings(
+            german: TradingViewVolatilitySource.ListingDirectory(),
+            us: TradingViewVolatilitySource.ListingDirectory(),
+            brokerSymbols: ["US0000000003": "ORCL"]
+        )
+        XCTAssertTrue(brokerOnly.isEmpty)
+    }
+
     func testGzipBoundaryTruncationAndPlainInput() throws {
         // Constructed gzip fixture: first ISIN crosses the 64 KiB boundary. Last row has no newline.
         let compressed = try XCTUnwrap(Data(base64Encoded: "H4sIAAAAAAAA/+3BwQ2AIAAEsL+Jm/A4goID6ATGxFEY30FsOycAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/Vp47bRyt1WQvNevylvNKMmrfelLqB1xXPHIcAAEA"))

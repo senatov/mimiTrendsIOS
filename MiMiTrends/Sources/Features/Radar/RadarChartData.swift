@@ -1,6 +1,7 @@
 import Foundation
 
 enum RadarChartRange: String, CaseIterable, Identifiable {
+    case thirtyMinutes
     case oneHour
     case threeHours
     case oneDay
@@ -13,6 +14,7 @@ enum RadarChartRange: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
+        case .thirtyMinutes: "30M"
         case .oneHour: "1H"
         case .threeHours: "3H"
         case .oneDay: "1D"
@@ -25,6 +27,7 @@ enum RadarChartRange: String, CaseIterable, Identifiable {
 
     var seconds: Int64? {
         switch self {
+        case .thirtyMinutes: 1_800
         case .oneHour: 3_600
         case .threeHours: 10_800
         case .oneDay: 86_400
@@ -35,6 +38,29 @@ enum RadarChartRange: String, CaseIterable, Identifiable {
     }
 
     var usesDailyBars: Bool { self == .oneWeek || self == .oneYear }
+}
+
+/// History coverage and merge rules for the short-lived local bar cache.
+enum RadarChartHistory {
+    /// The scanner retains only 30 minutes locally. Check both ends: a fresh last candle does
+    /// not prove coverage of the selected intraday range, and an old boundary candle is not fresh.
+    /// Longer ranges normally need Yahoo; already merged historical series are judged by their actual endpoints.
+    static func needsHistory(_ bars: [MinuteBar], range: RadarChartRange,
+                             nowEpochSeconds: Int64, latestLimit: Int = 60) -> Bool {
+        guard let first = bars.first, let last = bars.last else { return true }
+        if range == .latest { return bars.count < latestLimit }
+        guard let seconds = range.seconds else { return false }
+        let cutoff = nowEpochSeconds - seconds
+        return first.minuteEpochSeconds > cutoff + 60 || last.minuteEpochSeconds < nowEpochSeconds - 120
+    }
+
+    /// Saved real-time candles win over delayed historical candles for the same minute.
+    static func merged(saved: [MinuteBar], historical: [MinuteBar]) -> [MinuteBar] {
+        var byMinute: [Int64: MinuteBar] = [:]
+        for bar in historical where bar.isValid { byMinute[bar.minuteEpochSeconds] = bar }
+        for bar in saved where bar.isValid { byMinute[bar.minuteEpochSeconds] = bar }
+        return byMinute.values.sorted { $0.minuteEpochSeconds < $1.minuteEpochSeconds }
+    }
 }
 
 struct RadarChartPoint: Identifiable {

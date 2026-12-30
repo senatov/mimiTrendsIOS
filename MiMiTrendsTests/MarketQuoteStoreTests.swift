@@ -86,4 +86,32 @@ final class MarketQuoteStoreTests: XCTestCase {
         let loaded = try await store.loadLS(sinceMillis: 0)
         XCTAssertTrue(loaded.isEmpty)
     }
+
+    func testLoadLSSkipsIncompleteLegacyRowsWithoutHidingValidQuotes() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("quotes.db")
+        let store = try MarketQuoteStore(url: url)
+        let now = Int64(Date().timeIntervalSince1970 * 1_000)
+        var database: OpaquePointer?
+        XCTAssertEqual(sqlite3_open_v2(url.path, &database, SQLITE_OPEN_READWRITE, nil), SQLITE_OK)
+        defer { if let database { sqlite3_close(database) } }
+        var statement: OpaquePointer?
+        XCTAssertEqual(sqlite3_prepare_v2(database, """
+            INSERT INTO quote_observations
+            (provider, instrument_id, observed_at, price_eur, bid_eur, ask_eur,
+             source_currency, source_price, eur_usd_rate, fx_observed_at)
+            VALUES ('LANG_SCHWARZ', 'legacy', ?, 100, NULL, NULL, 'EUR', 100, NULL, NULL)
+            """, -1, &statement, nil), SQLITE_OK)
+        sqlite3_bind_int64(statement, 1, now - 1_000)
+        XCTAssertEqual(sqlite3_step(statement), SQLITE_DONE)
+        sqlite3_finalize(statement)
+
+        let valid = MarketPageQuote(identifier: "valid", name: "Example", path: "/de/aktie/example",
+            bidEUR: 100, askEUR: 100.1, sourceCurrency: "EUR", sourceBid: 100,
+            sourceAsk: 100.1, euroUSDRate: nil, fxObservedAtMillis: nil, observedAtMillis: now)
+        _ = try await store.record([MarketQuoteRecord(valid)], nowMillis: now)
+        let loaded = try await store.loadLS(sinceMillis: now - 60_000)
+        XCTAssertEqual(loaded.map(\.instrumentID), ["valid"])
+    }
 }

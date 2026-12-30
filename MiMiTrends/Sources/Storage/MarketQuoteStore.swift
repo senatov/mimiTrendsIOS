@@ -166,11 +166,12 @@ actor MarketQuoteStore {
         while true {
             let status = sqlite3_step(statement)
             if status == SQLITE_DONE { return rows }
-            guard status == SQLITE_ROW, let id = sqlite3_column_text(statement, 0),
-                  sqlite3_column_type(statement, 2) != SQLITE_NULL,
-                  sqlite3_column_type(statement, 3) != SQLITE_NULL else {
+            guard status == SQLITE_ROW, let id = sqlite3_column_text(statement, 0) else {
                 throw MarketQuoteStoreError.databaseUnavailable
             }
+            // Ignore an incomplete legacy sample instead of losing the whole chart.
+            guard sqlite3_column_type(statement, 2) != SQLITE_NULL,
+                  sqlite3_column_type(statement, 3) != SQLITE_NULL else { continue }
             rows.append(LSQuoteObservation(instrumentID: String(cString: id),
                 observedAtMillis: sqlite3_column_int64(statement, 1),
                 bid: sqlite3_column_double(statement, 2), ask: sqlite3_column_double(statement, 3)))
